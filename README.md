@@ -1,8 +1,47 @@
 # Mate CPE OS · 自研与二次开发 LuCI 插件合集
 
-面向 **MangoPi M28C（RK3528，1GB RAM，无 Swap）+ FM350-GL 5G SA + QWRT / OpenWrt 24.10** 的轻量化管理套件与统一 UI 设计系统。
+面向 **MangoPi M28C（RK3528，1GB RAM，无 Swap）+ FM350-GL 5G SA + QWRT / OpenWrt 24.10** 的轻量化管理套件与统一 Liquid Glass UI 设计系统。
 
-> 本仓库已做**完整脱敏处理**：不包含任何密码、订阅链接、机场域名、服务器 IP、设备 MAC、手机号、IMEI/ICCID 或个人配置文件，仅分享工程架构、自研脚本与二次开发 LuCI 插件源码。
+> 本仓库已做**完整脱敏处理**：不包含任何密码、订阅链接、机场域名、服务器 IP、真实设备 MAC、手机号、IMEI/ICCID 或个人配置文件，仅分享工程架构、自研脚本与二次开发 LuCI 插件源码。
+
+## 界面预览
+
+### 桌面端 · 概览（深色 / 浅色自适应）
+
+| 深色模式 | 浅色模式 |
+| :---: | :---: |
+| ![概览深色](docs/screenshots/home-dark.png) | ![概览浅色](docs/screenshots/home-light.png) |
+
+### 桌面端 · 智能分流与 5G 蜂窝面板
+
+| 智能分流 & 一键补救 | FM350-GL 5G SA 蜂窝状态 |
+| :---: | :---: |
+| ![智能分流](docs/screenshots/router-dark.png) | ![蜂窝状态](docs/screenshots/fm350-dark.png) |
+
+### 移动端 · 悬浮胶囊导航（iPhone 390px 实测）
+
+| 概览（移动端） | 智能分流（移动端） |
+| :---: | :---: |
+| <img src="docs/screenshots/home-mobile.png" width="280" alt="概览移动端" /> | <img src="docs/screenshots/router-mobile.png" width="280" alt="分流移动端" /> |
+
+> *注：以上截图取自 v1.0 UI 统一阶段；最新代码已新增概览页运营商 IPv4/IPv6 显示、纯往返 RTT 测速与四合一 AI 综合探测（Codex + Antigravity + Claude + Muse）。*
+
+## 系统架构
+
+```mermaid
+flowchart LR
+    UI["Mate OS Liquid Glass UI<br/>(mate.css / mate.js · 零 CDN)"] --> LUCI["OpenWrt uhttpd + LuCI"]
+    LUCI --> HOME["matehome<br/>系统概览 / WAN IPv4·IPv6"]
+    LUCI --> ROUTE["ocguard<br/>智能分流 / 补救 / 节点订阅"]
+    LUCI --> LIMIT["matelimit<br/>tc 分段限速 / 踢出 / 黑名单"]
+    LUCI --> AD["matead<br/>双实例 AdGuard Home"]
+    LUCI --> MODE["matemode<br/>5G CPE / 有线路由切换"]
+    LUCI --> FM["fm350dash<br/>5G SA 蜂窝与套餐流量"]
+
+    ROUTE --> MIHOMO["OpenClash / Mihomo<br/>(Fake-IP + TUN)"]
+    LIMIT --> TC["br-lan clsact tc<br/>pref 10-49 黑名单 · 50 内网直通<br/>1000-1999 计费 · 2000-2999 限速"]
+    AD --> AGH["AdGuard Home × 2<br/>(Smart / Direct)"]
+```
 
 ## 核心亮点
 
@@ -21,6 +60,7 @@
 
 ```text
 mate-cpe-os/
+├── docs/screenshots/         # 桌面端 / 移动端 UI 预览图（已脱敏）
 ├── mate-ui/                  # 统一 Liquid Glass CSS/JS 设计系统
 │   ├── mate.css
 │   └── mate.js
