@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0a0d14" media="(prefers-color-scheme:dark)"><style>html{background:#f5f6f8}@media(prefers-color-scheme:dark){html{background:#0a0d14}}</style>
+<title>设备限速 · Mate NAS</title>
+<link rel="stylesheet" href="/luci-static/mate-ui/mate.css?v=2">
+<style>
+.lim-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.lim-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:14px 0}
+.dev-card{padding:16px 18px}
+.dev-card.blocked{border-color:var(--m-red)}
+.dev-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.dev-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dev-name{font-size:15.5px;font-weight:700}
+.dev-meta{margin-top:6px;font-size:13px;color:var(--m-hint);display:flex;flex-wrap:wrap;gap:4px 14px}
+.dev-speed{margin-top:10px;padding-top:10px;border-top:1px solid var(--m-divider);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.dev-speed b{color:var(--m-green);font-weight:600}
+.dev-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.presets button{
+  border:1px solid var(--m-rim);background:var(--m-surface-2);color:var(--m-ink);
+  border-radius:999px;padding:5px 11px;font:600 12px inherit;cursor:pointer;
+}
+.presets button:hover{border-color:var(--m-accent);color:var(--m-accent)}
+.modal-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+</style>
+</head>
+<body data-mate-page="limit">
+<div class="m-shell">
+  <div class="m-topbar">
+    <div class="m-topbar-left">
+      <a class="m-pill-link" href="/cgi-bin/luci/admin/services/matehome">‹ 概览</a>
+      <span class="m-topbar-title">设备限速与管控</span>
+    </div>
+    <div class="m-topbar-right">
+      <a class="m-pill-link accent" href="/cgi-bin/luci/admin/services/routeguard">智能分流</a>
+    </div>
+  </div>
+
+  <section class="m-card">
+    <div class="m-eyebrow">Mate NAS · 局域网带宽与接入管理</div>
+    <h1 class="m-h1">设备限速</h1>
+    <p class="m-sub">仅限制外网带宽，局域网 NAS 与快传始终保持全速</p>
+    <div class="lim-stats">
+      <div class="m-kpi"><small>在线设备</small><b id="cOnline">—</b></div>
+      <div class="m-kpi"><small>限速中</small><b id="cLim" style="color:var(--m-accent)">—</b></div>
+      <div class="m-kpi"><small>已拉黑</small><b id="cBlk" style="color:var(--m-red)">—</b></div>
+    </div>
+  </section>
+
+  <div class="lim-bar">
+    <div class="m-seg" id="tabs">
+      <button type="button" class="on" data-f="all">全部</button>
+      <button type="button" data-f="online">在线</button>
+      <button type="button" data-f="limited">限速中</button>
+      <button type="button" data-f="blocked">黑名单</button>
+    </div>
+  </div>
+
+  <div id="list"><div class="m-card" style="text-align:center;color:var(--m-hint);padding:32px">正在读取已连接设备…</div></div>
+</div>
+
+<div class="m-modal-bg" id="modalBg">
+  <div class="m-modal">
+    <h3 id="mTitle">设置限速</h3>
+    <p class="m-sub" id="mSub" style="margin-bottom:14px"></p>
+    <div class="field">
+      <label for="mNote">设备备注（可选，方便区分未命名设备）</label>
+      <input class="m-input" id="mNote" type="text" maxlength="32" placeholder="例如：客厅电视 / 备用手机">
+    </div>
+    <div class="field">
+      <label for="mDown">下载限速（KB/s，0 为不限速；1 MB/s = 1024 KB/s）</label>
+      <input class="m-input" id="mDown" type="number" min="0" max="1048576" step="1">
+      <div class="presets" data-target="mDown">
+        <button type="button" data-v="0">不限速</button>
+        <button type="button" data-v="200">200 KB/s</button>
+        <button type="button" data-v="512">512 KB/s</button>
+        <button type="button" data-v="1024">1 MB/s</button>
+        <button type="button" data-v="2048">2 MB/s</button>
+        <button type="button" data-v="5120">5 MB/s</button>
+        <button type="button" data-v="10240">10 MB/s</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="mUp">上传限速（KB/s，0 为不限速）</label>
+      <input class="m-input" id="mUp" type="number" min="0" max="1048576" step="1">
+      <div class="presets" data-target="mUp">
+        <button type="button" data-v="0">不限速</button>
+        <button type="button" data-v="100">100 KB/s</button>
+        <button type="button" data-v="256">256 KB/s</button>
+        <button type="button" data-v="512">512 KB/s</button>
+        <button type="button" data-v="1024">1 MB/s</button>
+        <button type="button" data-v="2048">2 MB/s</button>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="m-btn ghost" id="mCancel">取消</button>
+      <button type="button" class="m-btn primary" id="mSave">保存并生效</button>
+    </div>
+  </div>
+</div>
+
+<script src="/luci-static/mate-ui/mate.js?v=2"></script>
+<script>
+const BASE = '/cgi-bin/luci/admin/services/matelimit/';
+const TOKEN = '<%=token%>';
+const $ = id => document.getElementById(id);
+let curFilter = 'all', devices = [], editingMac = '', busy = false;
+
+function fmtRate(bps){
+  if(!bps||bps<=0) return '0 B/s';
+  if(bps>=1048576) return (bps/1048576).toFixed(2)+' MB/s';
+  if(bps>=1024) return (bps/1024).toFixed(1)+' KB/s';
+  return bps+' B/s';
+}
+function fmtLimit(kbs){
+  if(!kbs||kbs<=0) return '不限';
+  if(kbs>=1024 && kbs%1024===0) return (kbs/1024)+' MB/s';
+  if(kbs>=1024) return (kbs/1024).toFixed(1)+' MB/s';
+  return kbs+' KB/s';
+}
+function fmtBytes(b){
+  if(!b||b<=0) return '0 B';
+  if(b>=1073741824) return (b/1073741824).toFixed(2)+' GB';
+  if(b>=1048576) return (b/1048576).toFixed(1)+' MB';
+  if(b>=1024) return (b/1024).toFixed(0)+' KB';
+  return b+' B';
+}
+function esc(s){
+  return String(s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function render(){
+  const filtered = devices.filter(d=>{
+    if(curFilter==='online') return d.online;
+    if(curFilter==='limited') return !d.blocked && (d.down_kbs>0 || d.up_kbs>0);
+    if(curFilter==='blocked') return d.blocked;
+    return true;
+  });
+  if(!filtered.length){
+    $('list').innerHTML = '<div class="m-card" style="text-align:center;color:var(--m-hint);padding:32px">当前分类下没有设备</div>';
+    return;
+  }
+  $('list').innerHTML = filtered.map(d=>{
+    const badges = [];
+    if(d.self) badges.push('<span class="m-badge accent">本机</span>');
+    if(d.blocked) badges.push('<span class="m-badge err">已拉黑</span>');
+    else if(d.online) badges.push(`<span class="m-badge ok">${esc(d.conn)}${d.signal!=null?' · '+d.signal+' dBm':''}</span>`);
+    else badges.push('<span class="m-badge">离线</span>');
+    if(!d.blocked && (d.down_kbs>0 || d.up_kbs>0)){
+      badges.push(`<span class="m-badge accent">限速 ↓${fmtLimit(d.down_kbs)} / ↑${fmtLimit(d.up_kbs)}</span>`);
+    }
+    if(d.random_mac) badges.push('<span class="m-badge warn">随机 MAC</span>');
+    const kickDisabled = d.self || d.blocked || d.conn !== 'Wi-Fi';
+    const kickTitle = d.self ? '不能踢出本机' : (d.conn !== 'Wi-Fi' ? '仅在线 Wi-Fi 设备支持踢出' : '');
+    return `
+      <div class="m-card dev-card ${d.blocked?'blocked':''}">
+        <div class="dev-top">
+          <div class="dev-title"><span class="dev-name">${esc(d.name)}</span>${badges.join('')}</div>
+        </div>
+        <div class="dev-meta">
+          <span>IP：<b>${esc(d.ip||'未知')}</b></span>
+          <span>MAC：<code>${esc(d.mac)}</code></span>
+          ${d.note && d.host && d.note!==d.host ? `<span>主机名：${esc(d.host)}</span>` : ''}
+        </div>
+        <div class="dev-speed">
+          <span>实时：<b>↓ ${fmtRate(d.downs)}</b> · <b style="color:var(--m-accent)">↑ ${fmtRate(d.ups)}</b></span>
+          <span style="color:var(--m-hint)">今日：↓ ${fmtBytes(d.down_total)} / ↑ ${fmtBytes(d.up_total)}</span>
+        </div>
+        <div class="dev-actions">
+          <button type="button" class="m-btn primary sm" onclick="openLimit('${esc(d.mac)}')">限速 / 备注</button>
+          ${!d.blocked && (d.down_kbs>0||d.up_kbs>0) ? `<button type="button" class="m-btn ghost sm" onclick="clearLimit('${esc(d.mac)}')">取消限速</button>` : ''}
+          <button type="button" class="m-btn warn sm" ${kickDisabled?'disabled':''} title="${esc(kickTitle)}" onclick="doKick('${esc(d.mac)}','${esc(d.name)}')">踢出 60s</button>
+          ${d.blocked
+            ? `<button type="button" class="m-btn sm" onclick="doBlock('${esc(d.mac)}','${esc(d.name)}',false)">解除拉黑</button>`
+            : `<button type="button" class="m-btn danger sm" ${d.self?'disabled title="不能拉黑本机"':''} onclick="doBlock('${esc(d.mac)}','${esc(d.name)}',true)">拉黑</button>`
+          }
+        </div>
+      </div>`;
+  }).join('');
+}
+
+async function load(){
+  if(busy) return;
+  try{
+    const r = await fetch(BASE+'status', {cache:'no-store'});
+    if(!r.ok) return;
+    const d = await r.json();
+    if(!d.ok) return;
+    devices = d.devices || [];
+    $('cOnline').textContent = d.online_count;
+    $('cLim').textContent = d.limited_count;
+    $('cBlk').textContent = d.blocked_count;
+    render();
+  }catch(e){}
+}
+
+async function postAction(params){
+  busy = true;
+  try{
+    const body = new URLSearchParams(Object.assign({token:TOKEN}, params));
+    const r = await fetch(BASE+'action', {method:'POST', body});
+    const d = await r.json();
+    MateUI.toast(d.ok ? (d.msg||'已生效') : (d.error||'操作失败'), !d.ok);
+    return d;
+  }catch(e){
+    MateUI.toast('请求失败，请检查网络连接', true);
+    return {ok:false};
+  }finally{ busy = false; load(); }
+}
+
+window.openLimit = function(mac){
+  const d = devices.find(x=>x.mac===mac);
+  if(!d) return;
+  editingMac = mac;
+  $('mTitle').textContent = '限速与备注 · ' + d.name;
+  $('mSub').textContent = (d.ip||'未知 IP') + ' · ' + d.mac;
+  $('mNote').value = d.note || '';
+  $('mDown').value = d.down_kbs || 0;
+  $('mUp').value = d.up_kbs || 0;
+  $('modalBg').classList.add('open');
+};
+window.clearLimit = async mac => { await postAction({op:'set', mac, down_kbs:0, up_kbs:0}); };
+window.doKick = async (mac, name) => {
+  if(!confirm(`确定将「${name}」踢出 Wi-Fi（60 秒内禁止重连）？`)) return;
+  await postAction({op:'kick', mac, secs:60});
+};
+window.doBlock = async (mac, name, block) => {
+  const msg = block
+    ? `确定拉黑「${name}」？拉黑后该设备将被立即断网，无法访问外网和局域网，直到手动解除。`
+    : `确定将「${name}」移出黑名单并恢复上网？`;
+  if(!confirm(msg)) return;
+  await postAction({op:block?'block':'unblock', mac});
+};
+
+$('mCancel').onclick = () => $('modalBg').classList.remove('open');
+$('modalBg').onclick = e => { if(e.target===$('modalBg')) $('modalBg').classList.remove('open'); };
+$('mSave').onclick = async () => {
+  const down = Math.max(0, parseInt($('mDown').value||'0', 10)||0);
+  const up = Math.max(0, parseInt($('mUp').value||'0', 10)||0);
+  const note = $('mNote').value.trim();
+  $('modalBg').classList.remove('open');
+  await postAction({op:'set', mac:editingMac, down_kbs:down, up_kbs:up, note});
+};
+
+document.querySelectorAll('.presets').forEach(box=>{
+  const target = $(box.dataset.target);
+  box.querySelectorAll('button').forEach(btn=>{ btn.onclick = ()=>{ target.value = btn.dataset.v; }; });
+});
+$('tabs').querySelectorAll('button').forEach(btn=>{
+  btn.onclick = () => {
+    $('tabs').querySelectorAll('button').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on');
+    curFilter = btn.dataset.f;
+    render();
+  };
+});
+
+load();
+setInterval(()=>{ if(!document.hidden && !$('modalBg').classList.contains('open')) load(); }, 3000);
+</script>
+</body>
+</html>

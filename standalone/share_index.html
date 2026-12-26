@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0a0d14" media="(prefers-color-scheme:dark)"><style>html{background:#f5f6f8}@media(prefers-color-scheme:dark){html{background:#0a0d14}}</style>
+<title>屏幕共享 · Mate NAS</title>
+<link rel="stylesheet" href="/luci-static/mate-ui/mate.css?v=2">
+<style>
+.sh-card{display:flex;flex-direction:column;gap:12px}
+.sh-ico{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--m-accent-bg);color:var(--m-accent)}
+.sh-ico.green{background:var(--m-green-bg);color:var(--m-green)}
+.sh-ico svg{width:22px;height:22px;stroke-width:1.9}
+.sh-card h2{margin:0;font-size:17px;font-weight:700}
+.sh-card .bottom{margin-top:auto}
+#home.solo .m-grid-2{grid-template-columns:1fr}
+#home.solo #browse{display:none}
+#rooms{display:grid;gap:8px}
+.device{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  width:100%;text-align:left;padding:12px 14px;border-radius:14px;
+  border:1px solid var(--m-rim);background:var(--m-surface-2);color:var(--m-ink);
+  cursor:pointer;font:inherit;transition:border-color .16s,transform .14s var(--m-spring);
+}
+.device:hover{border-color:var(--m-accent)}
+.device:active{transform:scale(.98)}
+.device small{display:block;font-size:12px;color:var(--m-hint);margin-top:2px}
+.device b{color:var(--m-accent);white-space:nowrap;font-size:13px}
+#err{color:var(--m-red);font-size:13.5px;margin-bottom:10px;overflow-wrap:anywhere}
+#code{font-size:20px;font-weight:700;color:var(--m-accent);margin:8px 0}
+#match{font-size:15px;font-weight:600;color:var(--m-green);margin:6px 0}
+video#screen{width:100%;max-height:70vh;background:#05070c;object-fit:contain;border-radius:14px;margin:10px 0}
+video#screen.control{touch-action:none;cursor:crosshair;outline:2px solid var(--m-orange)}
+</style>
+</head>
+<body class="share" data-mate-page="share">
+<div class="m-shell">
+  <div class="m-topbar">
+    <div class="m-topbar-left">
+      <a class="m-pill-link" href="/cgi-bin/luci/admin/services/matehome">‹ 概览</a>
+      <span class="m-topbar-title">屏幕共享</span>
+    </div>
+    <div class="m-topbar-right">
+      <span class="m-badge ok" id="badge">局域网</span>
+    </div>
+  </div>
+
+  <div id="err" role="alert"></div>
+
+  <main id="home">
+    <div style="margin:0 4px 14px">
+      <div class="m-eyebrow">RK3528 · WEBRTC 点对点直传</div>
+      <h1 class="m-h1">局域网屏幕共享</h1>
+      <p class="m-sub">一对一实时共享 · 无需公网中转 · 随时停止</p>
+    </div>
+
+    <div class="m-grid-2">
+      <section class="m-card sh-card">
+        <div class="sh-ico green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M12 17v4m-4 0h8"/><path d="m9.5 10.5 2.5-2.5 2.5 2.5M12 8v5.5"/></svg></div>
+        <h2>共享这台电脑</h2>
+        <p class="m-sub" id="intro">选屏后，同一局域网内任意设备都能直接观看（仅限第一台接入）。</p>
+        <input class="m-input" id="name" maxlength="24" aria-label="共享名称" placeholder="给这台电脑取个名字">
+        <button type="button" class="m-btn primary block bottom" id="create">创建共享</button>
+        <a id="secure" hidden class="m-btn block" href="https://192.168.1.1/share/">打开 HTTPS 共享页</a>
+      </section>
+
+      <section class="m-card sh-card" id="browse">
+        <div class="m-card-head" style="margin-bottom:0">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="sh-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></div>
+            <h2>可观看的屏幕</h2>
+          </div>
+          <button type="button" class="m-btn ghost sm" id="scan">刷新</button>
+        </div>
+        <div id="rooms" aria-live="polite" class="m-sub">正在查找…</div>
+      </section>
+    </div>
+
+    <details class="m-details" id="guide" style="margin-top:14px">
+      <summary>如何允许远程鼠标和键盘？</summary>
+      <div class="m-details-body">
+        <p class="m-sub" style="margin-bottom:10px;line-height:1.65">浏览器共享默认只读。需要控制时，在被控电脑下载并用 Python 3 运行助手（支持 Mac / Windows 主屏幕）。</p>
+        <a class="m-btn sm" href="/share/MateShare.py" download>下载共享助手 · MateShare.py</a>
+        <p class="m-sub" style="margin-top:10px;line-height:1.65">Mac 运行 <code>python3 ~/Downloads/MateShare.py</code>，Windows 运行 <code>py MateShare.py</code>。控制需单独授权，5 分钟后自动撤销。</p>
+      </div>
+    </details>
+
+    <details class="m-details">
+      <summary>连接说明</summary>
+      <div class="m-details-body">
+        <p class="m-sub" style="line-height:1.65">两台设备连接同一 CPE 并打开 <code>192.168.1.1/share</code>。电脑推荐 Chrome / Edge，手机可直接观看。画面经局域网 WebRTC 直传，不经 CPE 转码。</p>
+      </div>
+    </details>
+  </main>
+
+  <section class="m-card" id="stage" hidden>
+    <div class="m-card-head">
+      <h2 id="state">准备中…</h2>
+      <button type="button" class="m-btn danger sm" id="end">结束连接</button>
+    </div>
+    <div id="code"></div>
+    <p class="m-sub" id="tips"></p>
+    <div id="match"></div>
+    <video id="screen" playsinline autoplay muted tabindex="0" hidden></video>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <small class="m-sub" id="stats"></small>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="m-btn ghost sm" hidden id="full">全屏观看</button>
+        <button type="button" class="m-btn primary sm" hidden id="allow">确认是主屏幕，允许控制 5 分钟</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="/luci-static/mate-ui/mate.js?v=2"></script>
+<script>
+const $=id=>document.getElementById(id),local=location.hostname==='127.0.0.1',token=location.hash.slice(1),sleep=t=>new Promise(r=>setTimeout(r,t)),video=$('screen');
+let pc,ch,host=false,room,key,stream,ended=false,ctrl=false,expiry=0,sessionStart,connected=false;
+const state=(s,t='')=>{$('state').textContent=s;$('tips').textContent=t};
+if(local)setInterval(async()=>{if(!ended)try{await post('/alive',{})}catch{stop('本机助手已停止')}},3000);
+if(local){history.replaceState(null,'','/');$('badge').textContent='本机助手';$('guide').hidden=true;$('home').classList.add('solo');$('intro').textContent='选屏后局域网内第一台接入的设备可直接观看。控制需单独授权。'}
+if(!navigator.mediaDevices?.getDisplayMedia){$('create').hidden=true;$('secure').hidden=location.protocol==='https:';$('intro').textContent='当前环境无法采集屏幕。请用电脑浏览器通过 HTTPS 打开，或使用下方本机助手。'}
+async function post(path,data){
+  let r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',...(local?{'X-Session':token}:{})},body:JSON.stringify(data),keepalive:data.op==='close',signal:AbortSignal.timeout(9000)});
+  if(!r.ok)throw Error('服务未响应，请检查局域网连接');let j=await r.json();if(j.error)throw Error(j.error);return j;
+}
+const signal=(op,data={})=>post('/cgi-bin/sharepair',{room,key,op,...data});
+function stop(msg){
+  if(ended)return;ended=true;ctrl=false;if(local)post('/input',{type:'stop'}).catch(()=>{});
+  stream?.getTracks().forEach(t=>t.stop());pc?.close();video.srcObject=null;
+  if(key&&!connected)signal('close').catch(()=>{});
+  $('stage').hidden=true;$('home').hidden=false;$('err').textContent=msg||'连接已结束';$('create').disabled=true;$('rooms').replaceChildren();$('scan').hidden=true;
+  const a=document.createElement('a');a.href=local?'/#'+token:location.href;a.textContent='　重新开始';a.onclick=e=>{e.preventDefault();if(local)location.hash=token;location.reload()};$('err').append(a);
+}
+function fail(e){stop(e.name==='NotAllowedError'?'已取消或未授权屏幕录制':e.message)}
+$('end').onclick=()=>stop();window.addEventListener('pagehide',()=>{if(pc)stop()});
+async function gather(){
+  if(pc.iceGatheringState!=='complete')await new Promise(r=>{pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')r()};setTimeout(r,3500)});
+  return pc.localDescription.sdp;
+}
+const platform=/Windows/.test(navigator.userAgent)?'Windows':/Macintosh/.test(navigator.userAgent)?'Mac':'电脑';
+$('name').value=localStorage.shareTitle||platform;
+let scanning=false,previous='';
+async function scan(){
+  if(local||pc||ended||scanning||document.hidden)return;
+  scanning=true;
+  try{
+    const {items}=await signal('list');
+    if(pc||ended||previous===JSON.stringify(items))return;
+    previous=JSON.stringify(items);$('rooms').replaceChildren();
+    if(!items.length)$('rooms').textContent='暂无共享。请先在另一台电脑点击「创建共享」。';
+    for(const d of items){
+      const btn=document.createElement('button');btn.type='button';btn.className='device';
+      const label=document.createElement('span'),meta=document.createElement('small'),act=document.createElement('b');
+      label.textContent=d.name;meta.textContent=d.ip+' · '+(d.control?'可授权控制':'仅观看');act.textContent='直接观看 ›';
+      label.append(meta);btn.append(label,act);btn.onclick=()=>{if(pc)return;room=d.id;start(false).catch(fail)};$('rooms').append(btn);
+    }
+  }catch{previous='';$('rooms').textContent='暂时无法读取设备，正在重试…'}finally{scanning=false}
+}
+$('scan').onclick=()=>{previous='';scan()};setInterval(scan,4000);document.addEventListener('visibilitychange',scan);scan();
+function wire(c){
+  ch=c;c.onclose=()=>stop('对方已断开');
+  c.onopen=()=>{
+    if(ended)return;connected=true;sessionStart=Date.now();$('code').hidden=true;$('match').hidden=!host;
+    state(host?'正在共享 · 只读':'已连接 · 只读',host?'可随时结束共享。':'等待首帧…');
+    if(host&&local&&stream.getVideoTracks()[0].getSettings().displaySurface==='monitor')$('allow').hidden=false;
+    if(host)signal('close').catch(()=>{});
+  };
+  c.onmessage=e=>{
+    if(typeof e.data!=='string'||e.data.length>300)return;
+    let m;try{m=JSON.parse(e.data)}catch{return}
+    if(!host&&m.type==='grant'){ctrl=m.on===true;video.classList.toggle('control',ctrl);state(ctrl?'控制已授权':'已连接 · 只读',ctrl?'点击画面操作，键盘输入前请点画面。':'');return}
+    if(host&&local&&ctrl&&Date.now()<expiry&&m&&['tap','scroll','key'].includes(m.type))post('/input',m).catch(()=>revoke());
+  };
+}
+function revoke(){
+  ctrl=false;$('allow').textContent='确认是主屏幕，允许控制 5 分钟';$('allow').className='m-btn primary sm';
+  if(local)post('/input',{type:'stop'}).catch(()=>{});
+  if(ch?.readyState==='open')ch.send(JSON.stringify({type:'grant',on:false}));
+  state('正在共享 · 只读');
+}
+$('allow').onclick=async()=>{
+  if(ctrl)return revoke();
+  if(!confirm('请确认只共享整个主屏幕。对方将能点击、滚动和键入内容。确认授权？'))return;
+  try{await post('/input',{type:'start'});if(ended)return;expiry=Date.now()+300000;ctrl=true;ch.send(JSON.stringify({type:'grant',on:true}));$('allow').textContent='立即撤销控制';$('allow').className='m-btn danger sm'}
+  catch(e){$('tips').textContent=e.message}
+};
+async function start(isHost){
+  if(pc||ended)return;host=isHost;
+  $('err').textContent='';$('home').hidden=true;$('stage').hidden=false;
+  state('正在准备连接…');pc=new RTCPeerConnection({iceServers:[]});
+  pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState))stop('连接已断开');if(pc.connectionState==='disconnected'&&ctrl&&host)revoke()};
+  setTimeout(()=>{if(!connected)stop('等待超时，请重新创建')},180000);
+  if(host){
+    state('请选择共享内容','选好后局域网内的设备可直接观看。');
+    stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:24,max:30}},audio:false});
+    const track=stream.getVideoTracks()[0];if(ended){track.stop();return}
+    track.onended=()=>stop();track.contentHint='detail';
+    localStorage.shareTitle=$('name').value;let r=await signal('new',{version:2,name:$('name').value,control:local});room=r.room;key=r.key;if(ended){signal('close').catch(()=>{});return}$('code').textContent=$('name').value+' · '+r.ip;
+    state('等待观看端','在另一台设备打开 192.168.1.1/share，点选这台电脑。等待时间 3 分钟。');
+    pc.ondatachannel=e=>wire(e.channel);
+  }else{
+    pc.ontrack=e=>{video.srcObject=new MediaStream([e.track]);video.hidden=false;$('full').hidden=false;video.onloadedmetadata=()=>video.play().catch(()=>{});e.track.onended=()=>stop()};
+    pc.addTransceiver('video',{direction:'recvonly'});wire(pc.createDataChannel('session'));
+    await pc.setLocalDescription(await pc.createOffer());let sdp=await gather();
+    key=(await signal('offer',{sdp})).key;state('正在连接共享屏幕…');
+  }
+  while(!ended){
+    await sleep(1400);if(ended)return;let {sdp,ip}=await signal('poll');if(!sdp)continue;
+    await pc.setRemoteDescription({type:host?'offer':'answer',sdp});
+    if(host){
+      if(ended)return;
+      $('match').textContent='观看设备 · '+ip;$('code').hidden=true;
+      pc.addTrack(stream.getVideoTracks()[0],stream);
+      await pc.setLocalDescription(await pc.createAnswer());
+      await signal('answer',{sdp:await gather()});
+      if(!connected)state('正在建立直连…');
+    }else state('正在连接…');
+    break;
+  }
+}
+$('create').onclick=()=>start(true).catch(fail);
+$('full').onclick=()=>{if(video.requestFullscreen)video.requestFullscreen();else video.webkitEnterFullscreen?.()};
+let lastSample,quality='';
+setInterval(async()=>{
+  if(!connected||ended)return;
+  try{
+    const report=await pc.getStats();report.forEach(r=>{
+      if(r.type!==(host?'outbound-rtp':'inbound-rtp')||r.kind!=='video')return;
+      const bytes=host?r.bytesSent:r.bytesReceived;
+      if(lastSample&&r.timestamp>lastSample.t)quality=' · '+((bytes-lastSample.bytes)*.008/(r.timestamp-lastSample.t)).toFixed(2)+' Mbps'+(r.framesPerSecond!=null?' · '+r.framesPerSecond+' fps':'');
+      lastSample={t:r.timestamp,bytes};
+    });
+  }catch{}
+},2000);
+setInterval(()=>{
+  if(!connected||ended)return;
+  if(host&&ctrl){if(Date.now()>=expiry)revoke();else state('控制中 · 剩余 '+Math.ceil((expiry-Date.now())/1000)+' 秒','随时可撤销授权')}
+  let t=host?stream.getVideoTracks()[0].getSettings():{width:video.videoWidth,height:video.videoHeight};
+  if(!host&&t.width&&$('tips').textContent==='等待首帧…')$('tips').textContent='';
+  $('stats').textContent=(t.width?t.width+' × '+t.height+' · ':'')+'WebRTC · '+Math.floor((Date.now()-sessionStart)/1000)+' 秒'+quality;
+},1000);
+function send(m){if(ctrl&&!host&&ch?.readyState==='open')ch.send(JSON.stringify(m))}
+function tap(e,right){if(!ctrl)return;e.preventDefault();video.focus();let r=video.getBoundingClientRect(),z=Math.min(r.width/video.videoWidth,r.height/video.videoHeight),x=(e.clientX-r.left-r.width/2)/z/video.videoWidth+.5,y=(e.clientY-r.top-r.height/2)/z/video.videoHeight+.5;if(x>=0&&x<=1&&y>=0&&y<=1)send({type:'tap',x,y,right})}
+video.onclick=e=>tap(e,false);video.oncontextmenu=e=>tap(e,true);
+video.addEventListener('wheel',e=>{if(ctrl){e.preventDefault();send({type:'scroll',dy:Math.sign(e.deltaY)})}},{passive:false});
+video.onkeydown=e=>{if(ctrl&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&/^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Backspace|Space|Enter)$/.test(e.code)){e.preventDefault();send({type:'key',code:e.code})}};
+</script>
+</body>
+</html>

@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0a0d14" media="(prefers-color-scheme:dark)"><style>html{background:#f5f6f8}@media(prefers-color-scheme:dark){html{background:#0a0d14}}</style>
+<title>智能分流 · Mate NAS</title>
+<link rel="stylesheet" href="/luci-static/mate-ui/mate.css?v=3">
+<style>
+.r-hero{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.r-hero-ico{
+  width:48px;height:48px;border-radius:16px;flex-shrink:0;
+  display:grid;place-items:center;
+  background:var(--m-green-bg);color:var(--m-green);
+}
+.r-hero-ico svg{width:24px;height:24px;stroke-width:2}
+#hero.off .r-hero-ico{background:var(--m-surface-2);color:var(--m-hint)}
+#hero.warn .r-hero-ico{background:var(--m-orange-bg);color:var(--m-orange)}
+.r-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.r-stats .m-kpi{padding:11px 10px}
+.r-stats .m-kpi b{font-size:17.5px;white-space:nowrap}
+
+#healBox{padding-bottom:4px}
+.hx,#hxDialog form,#hxLine,.hxAct{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hx strong,#hxTitle{font-size:17px}
+#hxLine{margin:16px 0 8px;gap:8px;flex-wrap:wrap}
+#hxLine span{font-size:13px;white-space:nowrap;color:var(--m-ink-2)}
+#hxLine span:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--dot,var(--m-hint));margin-right:5px}
+#healMsg,#hxNote,.hxAct small{font-family:inherit;font-size:13px;line-height:1.55;color:var(--m-ink-2);overflow-wrap:anywhere}
+#healMsg{padding-bottom:14px}
+#healBox .hxAct,#hxMore summary{width:100%;padding:14px 0;background:none;border:none;border-top:1px solid var(--m-divider);text-align:left;color:var(--m-ink);cursor:pointer;font:inherit;border-radius:0}
+.hxAct span{flex:1;min-width:0}
+.hxAct small{display:block;margin-top:3px;font-weight:400}
+.hxAct svg{width:22px;height:22px;color:var(--m-accent);flex:none}
+.hxAct:after,#hxMore summary:after{content:"";width:7px;height:7px;border:solid var(--m-hint);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin-right:5px}
+#hxMore summary{display:flex;justify-content:space-between;align-items:center;color:var(--m-ink-2);font-size:14px;min-height:48px}
+#hxMore summary::-webkit-details-marker{display:none}
+#hxMore[open] summary:after{transform:rotate(135deg)}
+#healBox button:disabled{opacity:.48;cursor:default}
+.hxAct:active{transform:scale(.985)}
+#hxDialog{width:min(360px,90vw);padding:22px;border:1px solid var(--m-rim);background:var(--m-surface);color:var(--m-ink);border-radius:24px;margin:auto;box-sizing:border-box}
+#hxDialog::backdrop{background:#0006}
+#hxDialog button{flex:1;min-height:44px}
+#hxNote{margin:12px 0 20px;font-size:15px}
+@supports (backdrop-filter:blur(1px)){@media(prefers-reduced-transparency:no-preference){#hxDialog{background:var(--m-glass-strong);backdrop-filter:blur(28px) saturate(180%)}}}
+
+.res-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.res-card{
+  background:var(--m-surface);border:1px solid var(--m-rim);
+  border-radius:var(--m-r-card);box-shadow:var(--m-shadow);padding:15px 18px;
+}
+.res-card b{display:block;font-size:22px;font-weight:750;margin:4px 0 8px}
+.devname{font-size:14.5px;font-weight:650}
+.route-tag{display:block;white-space:pre-line;overflow-wrap:anywhere;color:var(--m-green);font-size:12px;line-height:1.55;margin-top:4px}
+.line-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:13px 18px;
+}
+.line-row+.line-row{border-top:1px solid var(--m-divider)}
+.line-row span{font-size:14px;font-weight:500;flex-shrink:0}
+#more .line-row{padding:11px 0}
+#traffic{
+  position:fixed;left:12px;right:12px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 72px);z-index:65;
+  max-width:460px;margin:0 auto;border-radius:22px;
+  background:var(--m-glass-strong);border:1px solid var(--m-rim-glass);
+  box-shadow:var(--m-spec),var(--m-shadow-glass);
+  backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);
+  transform:translate3d(0,0,0);-webkit-transform:translate3d(0,0,0);
+  will-change:transform;
+  overflow:hidden;
+}
+@media(min-width:860px){#traffic{left:auto;right:20px;bottom:20px;width:350px;margin:0}}
+#meterToggle{
+  width:100%;border:0;background:transparent;color:var(--m-ink);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:11px 16px;font:600 12.5px inherit;cursor:pointer;
+}
+#meterDetail{padding:0 16px 14px;border-top:1px solid var(--m-divider);max-height:52vh;overflow-y:auto}
+#meterDetail .tr{display:grid;grid-template-columns:1.4fr .8fr .8fr .85fr;gap:6px;font-size:12px;padding:6px 0;border-bottom:1px solid var(--m-divider);align-items:center}
+#meterDetail .tr:last-child{border-bottom:0}
+#meterDetail .tr small{display:block;font-size:11px;color:var(--m-hint)}
+.down{color:var(--m-green);font-weight:600}
+.up{color:var(--m-accent);font-weight:600}
+body.route .m-shell{padding-bottom:calc(max(12px,env(safe-area-inset-bottom)) + 150px)}
+@media(min-width:860px){body.route .m-shell{padding-bottom:92px}}
+.np-bar{display:flex;gap:8px;align-items:center;margin:10px 0}
+.np-list{max-height:310px;overflow-y:auto;border:1px solid var(--m-divider);border-radius:14px;background:var(--m-surface-2)}
+.np-item{
+  width:100%;border:0;border-bottom:1px solid var(--m-divider);background:transparent;color:var(--m-ink);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;
+  text-align:left;cursor:pointer;font:inherit;transition:background .15s;
+}
+.np-item:last-child{border-bottom:0}
+.np-item:hover{background:var(--m-divider)}
+.np-item.active{background:var(--m-accent-bg)}
+.np-left{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.np-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:transparent}
+.np-item.active .np-dot{background:var(--m-orange);box-shadow:0 0 0 3px var(--m-orange-bg)}
+.np-item .np-n{font-size:13.5px;font-weight:600;overflow-wrap:anywhere;min-width:0}
+.np-item .np-meta{font-size:11.5px;color:var(--m-hint);display:block;margin-top:2px;letter-spacing:.02em;text-transform:uppercase}
+.np-dly{font-size:12.5px;font-weight:650;white-space:nowrap;flex-shrink:0;color:var(--m-hint)}
+.np-dly.fast{color:var(--m-green)}
+.np-dly.mid{color:var(--m-orange)}
+.np-dly.bad{color:var(--m-orange);opacity:.85}
+.sub-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:13px 16px}
+.sub-row+.sub-row{border-top:1px solid var(--m-divider)}
+.sub-ops{display:flex;gap:6px;flex-wrap:wrap}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+</style>
+</head>
+<body class="route" data-mate-page="router">
+<div class="m-shell">
+  <div class="m-topbar">
+    <div class="m-topbar-left">
+      <a class="m-pill-link" href="/cgi-bin/luci/admin/services/matehome">‹ 概览</a>
+      <span class="m-topbar-title">智能分流</span>
+    </div>
+    <div class="m-topbar-right">
+      <a class="m-pill-link accent" href="/cgi-bin/luci/admin/services/openclash">高级设置</a>
+    </div>
+  </div>
+
+  <section id="hero" class="m-card off">
+    <div class="r-hero">
+      <div style="min-width:0">
+        <div class="m-eyebrow" id="scope">正在读取设备状态</div>
+        <h1 class="m-h1" id="title">连接中…</h1>
+        <p class="m-sub" id="desc">请稍候</p>
+        <div style="margin-top:10px"><span class="m-badge accent" id="engine">读取运行模式…</span></div>
+      </div>
+      <div class="r-hero-ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6.5v5.5c0 4.8 3.3 8.2 8 9.5 4.7-1.3 8-4.7 8-9.5V6.5z"/><path d="m9 12 2 2 4-4.5"/></svg>
+      </div>
+    </div>
+    <div class="r-stats">
+      <div class="m-kpi"><small>Google 探测</small><b id="ms">—</b></div>
+      <div class="m-kpi"><small>DNS 状态</small><b id="dns">—</b></div>
+      <div class="m-kpi"><small>分流规则</small><b id="rules">—</b></div>
+    </div>
+  </section>
+
+  <div class="m-seg" style="margin-bottom:14px">
+    <button id="smart" type="button" onclick="send('smart')">智能分流</button>
+    <button id="direct" type="button" onclick="send('direct')">切换直连</button>
+  </div>
+
+  <section class="m-card m-card-tight">
+    <div class="m-row">
+      <div class="m-row-main">
+        <b>Fake-IP + TUN 模式</b>
+        <small id="tunNote">读取设置中…</small>
+      </div>
+      <button type="button" id="tunSwitch" class="m-sw" role="switch" aria-label="Fake-IP + TUN" aria-checked="false" disabled onclick="switchMode()"></button>
+    </div>
+  </section>
+
+  <div class="res-grid">
+    <div class="res-card">
+      <div class="m-eyebrow">CPU 占用</div>
+      <b id="cpu">—</b>
+      <progress class="m-prog" max="100" id="cp" value="0"></progress>
+      <small class="m-sub" style="display:block;margin-top:6px">RK3528 四核</small>
+    </div>
+    <div class="res-card">
+      <div class="m-eyebrow">内存占用</div>
+      <b id="mem">—</b>
+      <progress class="m-prog" max="100" id="mp" value="0"></progress>
+      <small class="m-sub" id="mb" style="display:block;margin-top:6px">—</small>
+    </div>
+  </div>
+
+  <div class="m-sec-title"><span>设备分流 <span id="summary"></span></span><a href="/cgi-bin/luci/admin/services/matelimit" style="font-size:12.5px">限速与拉黑 ›</a></div>
+  <section class="m-card m-card-tight" id="devices"><div class="m-row">正在读取设备…</div></section>
+  <p class="m-footer-note">“AI 新连接”显示当前策略首选，已建连接可能沿用旧节点。总开关切到直连时保留各设备选择，仅对新连接生效。</p>
+
+  <div class="m-sec-title">连接诊断与恢复</div>
+<section class="m-card" id="healBox">
+ <div class="hx"><strong>网络自检</strong><button type="button" class="m-btn ghost sm" id="hxTest" onclick="runHeal('test')">重新检测</button></div>
+ <div id="hxLine"><span>分流内核</span><span>DNS</span><span>Google</span><span>AI 服务</span></div>
+ <div id="healMsg" role="status">正在读取网络状态…</div>
+ <div class="m-row" style="padding:14px 0;border-top:1px solid var(--m-divider)">
+  <div class="m-row-main"><b>自动自愈</b><small id="afNote">读取中…</small></div>
+  <button class="m-sw" type="button" role="switch" aria-label="自动自愈" id="afSwitch" aria-checked="false" disabled></button>
+ </div>
+ <details id="afLog"><summary class="m-sub" style="cursor:pointer;min-height:44px;padding:10px 0">恢复记录</summary>
+ <div id="afList" class="m-sub" style="max-height:220px;overflow:auto;line-height:1.7;padding-bottom:12px"></div></details>
+ <div id="hxActions"></div>
+ <details id="hxMore"><summary>高级恢复</summary></details>
+</section>
+<dialog id="hxDialog" aria-labelledby="hxTitle"><strong id="hxTitle"></strong><p id="hxNote"></p><form method="dialog"><button class="m-btn ghost" value="no" autofocus>取消</button><button class="m-btn primary" value="yes" id="hxYes">继续</button></form></dialog>
+
+  <section class="m-card m-card-tight">
+    <div class="m-row">
+      <div class="m-row-main">
+        <b>Codex / OpenAI 实时连接</b>
+        <small id="ai">读取中…</small>
+        <small id="aiDetail" style="white-space:pre-line;overflow-wrap:anywhere;margin-top:6px"></small>
+      </div>
+      <button type="button" class="m-btn ghost sm" onclick="checkAI()">刷新</button>
+    </div>
+    <div class="m-row">
+      <div class="m-row-main">
+        <b>AI 综合探测</b>
+        <small id="codexProbe">等待探测…</small>
+        <div id="aiPills" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px"></div>
+      </div>
+      <button type="button" class="m-btn sm" id="recover" onclick="if(confirm('检测通过后会开启智能分流，请先关闭小火箭。继续？'))send('recover')">检测并恢复</button>
+    </div>
+    <div class="m-row">
+      <div class="m-row-main">
+        <b>自动断网保护</b>
+        <small id="safe">读取中…</small>
+      </div>
+      <button type="button" class="m-btn ghost sm" onclick="send('test')" id="probe">检测</button>
+    </div>
+  </section>
+
+  <div class="m-sec-title">节点选择（小火箭模式）</div>
+  <section class="m-card" id="nodeBox">
+    <div class="m-card-head" style="margin-bottom:10px">
+      <b>线路模式</b>
+      <span class="m-badge" id="npBadge">读取中</span>
+    </div>
+    <div class="m-seg" id="npModeSeg">
+      <button type="button" id="npAutoBtn" class="on" onclick="setNodeMode('auto')">自动故障转移</button>
+      <button type="button" id="npManualBtn" onclick="setNodeMode('manual')">手动选择节点</button>
+    </div>
+    <p class="m-sub" id="npSummary" style="margin-top:10px">正在读取当前节点…</p>
+
+    <div id="npPanel" hidden style="margin-top:12px;padding-top:12px;border-top:1px solid var(--m-divider)">
+      <div class="m-seg" id="npTargetSeg" style="margin-bottom:10px">
+        <button type="button" id="npTabDef" class="on" onclick="setNodeTarget('def')">日常默认节点</button>
+        <button type="button" id="npTabAi" onclick="setNodeTarget('ai')">AI 专用节点</button>
+      </div>
+      <div class="np-bar">
+        <input class="m-input" id="npSearch" type="search" placeholder="搜索节点（日本 / 香港 / 台湾 / 新加坡 / 1x）" oninput="renderNodeList()" style="padding:8px 12px;font-size:13.5px">
+        <button type="button" class="m-btn sm" id="npTestBtn" onclick="testCurGroup()">一键测速</button>
+      </div>
+      <div class="np-list" id="npList"><div style="padding:20px;text-align:center;color:var(--m-hint);font-size:13px">正在加载节点列表…</div></div>
+    </div>
+  </section>
+
+  <details class="m-details">
+    <summary>按服务精细分流（油管 / 谷歌 / 流媒体等）</summary>
+    <div class="m-details-body">
+      <div id="priority"></div>
+      <div id="more" style="margin-top:6px;border-top:1px solid var(--m-divider);padding-top:6px"></div>
+    </div>
+  </details>
+
+  <div class="m-sec-title"><span>订阅管理</span><span id="sub" style="font-weight:500"></span></div>
+  <section class="m-card m-card-tight" id="subBox">
+    <div class="m-row">
+      <div class="m-row-main">
+        <b>导入与切换订阅</b>
+        <small id="date">支持快捷导入其他 Clash / Mihomo 订阅链接</small>
+      </div>
+      <button type="button" class="m-btn primary sm" onclick="openSubModal()">+ 导入订阅</button>
+    </div>
+    <div id="subList"></div>
+  </section>
+
+  <div class="m-footer-note">
+    正常时每 30 秒探测一次；双探测首次失败后 2 秒复查，连续两轮失败触发保护性直连，恢复后自动切回。<br>
+    <span id="stamp"></span>
+  </div>
+</div>
+
+<aside id="traffic">
+  <button type="button" id="meterToggle" aria-expanded="false">
+    <span id="meterSpeed">读取网速…</span>
+    <span id="meterLeft" style="color:var(--m-hint)"></span>
+    <span id="meterArrow" style="color:var(--m-accent)">详情 ▴</span>
+  </button>
+  <div id="meterDetail" hidden>
+    <div style="padding-top:10px">
+      <b id="quotaHead" style="font-size:13px"></b>
+      <progress id="quotaBar" class="m-prog" max="100" value="0" style="margin:6px 0"></progress>
+      <small id="quotaDate" class="m-sub"></small>
+    </div>
+    <div style="margin:12px 0 4px"><b id="today" style="font-size:13px"></b></div>
+    <div class="tr" style="color:var(--m-hint);font-weight:600"><span>设备</span><span>↓ 下载</span><span>↑ 上传</span><span>今日</span></div>
+    <div id="meterRows"></div>
+    <small id="meterNote" class="m-sub" style="display:block;margin-top:8px"></small>
+  </div>
+</aside>
+
+<div class="m-modal-bg" id="subModalBg">
+  <div class="m-modal">
+    <h3>导入新订阅链接</h3>
+    <p class="m-sub" style="margin-bottom:14px">支持 Clash / Mihomo YAML 订阅。导入前会自动校验格式，不会覆盖现有可用配置。</p>
+    <div class="field">
+      <label for="subName">订阅名称（例如：备用机场 / HK专线）</label>
+      <input class="m-input" id="subName" type="text" maxlength="32" placeholder="输入便于区分的名称">
+    </div>
+    <div class="field">
+      <label for="subUrl">订阅链接（http:// 或 https://）</label>
+      <input class="m-input" id="subUrl" type="url" placeholder="粘贴 Clash 订阅地址">
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0 4px">
+      <span style="font-size:13.5px;font-weight:600">导入后立即切换并启用</span>
+      <button type="button" id="subActSw" class="m-sw on" role="switch" aria-checked="true" onclick="this.classList.toggle('on');this.setAttribute('aria-checked',String(this.classList.contains('on')))"></button>
+    </div>
+    <p class="m-sub" id="subErr" style="color:var(--m-red);margin-top:6px"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button type="button" class="m-btn ghost" id="subCancel" onclick="closeSubModal()">取消</button>
+      <button type="button" class="m-btn primary" id="subSave" onclick="submitSub()">下载并导入</button>
+    </div>
+  </div>
+</div>
+
+<script src="/luci-static/mate-ui/mate.js?v=2"></script>
+<script>
+const $=id=>document.getElementById(id),base='/cgi-bin/luci/admin/services/routeguard/',tok='<%=token%>';
+let sig='',routes={};
+function flash(t,err){MateUI.toast(t,err)}
+function paintRoutes(){
+  document.querySelectorAll('[data-routeip]').forEach(el=>{
+    el.textContent=(routes[el.dataset.routeip]||['等待连接数据']).join('\n');
+  });
+}
+async function checkAI(){
+  try{
+    const a=await(await fetch(base+'ai',{cache:'no-store'})).json();
+    if(!a.ok)throw Error();
+    routes=a.detail||{};paintRoutes();
+    $('aiDetail').textContent=(a.lines||[]).join('\n');
+    $('ai').textContent=a.total?('AI 线路 '+a.ai+'/'+a.total+' 条 · 双向传输 '+a.both+' 条 · ws.chatgpt.com '+a.websocket+' 条'):'暂无活跃连接，使用 Codex 后再刷新';
+  }catch(e){routes={};paintRoutes();$('aiDetail').textContent='';$('ai').textContent='暂时无法读取，请检查登录状态'}
+}
+checkAI();setInterval(()=>{if(!document.hidden)checkAI()},10000);
+
+async function send(cmd){
+  try{
+    let r=await fetch(base+'action',{method:'POST',body:new URLSearchParams({token:tok,cmd})});
+    if(!(await r.json()).ok)throw Error();
+    flash('指令已提交，等待设备确认');setTimeout(refresh,850);
+  }catch(e){flash('操作未确认，请刷新后重新登录',true)}
+}
+function showGroups(groups){
+  const key=JSON.stringify(groups);
+  if(key===sig||document.activeElement.tagName==='SELECT')return;
+  sig=key;$('priority').replaceChildren();$('more').replaceChildren();
+  groups.forEach((g,i)=>{
+    const row=document.createElement('label'),sel=document.createElement('select'),label=document.createElement('span');
+    row.className='line-row';sel.className='m-select-inline';
+    label.textContent=i?g.name:'默认线路';
+    g.items.forEach((s,j)=>{sel.add(new Option(s==='DIRECT'?'直连':s==='REJECT'?'拦截':s,j,false,s===g.now))});
+    sel.onchange=()=>{
+      if(g.name.includes('AI服务')&&!confirm('这会更改所有已接管设备的 AI 线路。选择自动分组后，出口可能跨地区切换。确定修改？')){
+        sel.value=g.items.indexOf(g.now);return;
+      }
+      send('pick:'+i+':'+sel.value);sel.blur();sig='';
+    };
+    row.append(label,sel);
+    $(!i||/AI服务|谷歌服务|油管视频|漏网之鱼/.test(g.name)?'priority':'more').append(row);
+  });
+}
+const stamp=t=>new Date(t*1000).toLocaleString('zh-CN',{hour12:false});
+let running=false,busy=false,rev=0,lastRows='';
+const client='<%=luci.http.getenv("REMOTE_ADDR")%>';
+function render(d){
+  if(!d.ok)throw Error();
+  $('cpu').textContent=d.cpu+'%';$('mem').textContent=d.mem+'%';$('cp').value=d.cpu;$('mp').value=d.mem;
+  $('mb').textContent=d.used+' / '+d.total+' MB';
+  const n=d.rows.filter(r=>r.on).length;
+  $('summary').textContent=' · 已选 '+n+' / '+d.rows.length;
+  const me=d.rows.find(r=>r.ip===client);
+  $('scope').textContent='本机 '+client+' · '+(me&&me.on&&me.applied&&running?'分流中':'直连');
+  const key=JSON.stringify([running,d.rows]);if(key===lastRows)return;lastRows=key;
+  $('devices').replaceChildren();
+  for(const r of d.rows){
+    const row=document.createElement('div');row.className='m-row';
+    const label=document.createElement('div'),title=document.createElement('b'),info=document.createElement('small'),btn=document.createElement('button');
+    label.className='m-row-main';
+    title.className='devname';title.textContent=r.name+(r.ip===client?' · 本机':'');
+    info.textContent=r.ip+' · '+(r.ip==='无租约'?'离线':r.on!==r.applied?'等待应用':r.on?(running?'智能分流':'总开关已暂停'):'直连');
+    label.append(title,info);
+    if(r.on&&r.applied&&running){
+      const route=document.createElement('small');route.dataset.routeip=r.ip;route.className='route-tag';
+      route.textContent=(routes[r.ip]||['等待连接数据']).join('\n');label.append(route);
+    }
+    btn.type='button';btn.className='m-sw';btn.setAttribute('role','switch');btn.setAttribute('aria-checked',String(r.on));btn.setAttribute('aria-label',r.name+' 分流');
+    btn.onclick=async()=>{
+      if(busy)return;busy=true;rev++;btn.disabled=true;
+      try{
+        const result=await(await fetch(base+'switch',{method:'POST',body:new URLSearchParams({token:tok,mac:r.mac,op:r.on?'off':'on'})})).json();
+        render(result);flash(r.on?'已取消该设备的分流':'已开启该设备的分流设置');
+      }catch(e){flash('未确认变更，请刷新重试',true)}finally{busy=false;btn.disabled=false;loadDevices()}
+    };
+    row.append(label,btn);$('devices').append(row);
+  }
+}
+async function loadDevices(){
+  if(busy)return;const k=++rev;
+  try{const d=await(await fetch(base+'devices',{cache:'no-store'})).json();if(k===rev)render(d)}
+  catch(e){$('summary').textContent=' · 读取失败，请刷新'}
+}
+let switching=false,modeSeq=0,healing=false;
+
+const fixes={
+ fast:['智能换线','MateNAS 自动选线并测速','会替换手动选择的默认和 AI 线路，开启智能分流，并断开所有设备当前的代理连接。','M13 2 4 14h7l-1 8 10-12h-8z'],
+ flush:['刷新连接','换线后个别应用仍无法访问','刷新 DNS 缓存，并断开所有设备的代理连接。下载、通话可能中断。','M20 10a8 8 0 1 0-2 8M20 4v6h-6'],
+ restart:['重启分流内核','内核无响应时使用','将开启智能分流，所有设备的代理网络可能中断约 20 秒。','M12 2v10M6 5a9 9 0 1 0 12 0'],
+ rollback:['恢复配置','仅适用于 MateNAS 订阅','将备份当前 MateNAS 配置，用最近保存的副本覆盖并重启分流。会中断代理连接。','M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12h-3']
+};
+for(const [op,[title,hint,note,path]] of Object.entries(fixes)){
+ const btn=document.createElement('button');btn.type='button';btn.className='hxAct';
+ btn.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg><span><b>${title}</b><small>${hint}</small></span>`;
+ btn.onclick=()=>runHeal(op);$(op==='fast'||op==='flush'?'hxActions':'hxMore').append(btn)
+}
+let hxData,hxResult='',hxUntil=0;
+let afPending=null,afDeadline=0,afKey='';
+$('afSwitch').onclick=async()=>{
+ if(healing||switching||afPending!==null)return;
+ afPending=$('afSwitch').getAttribute('aria-checked')!=='true';
+ afDeadline=Date.now()+15000;
+ $('afSwitch').disabled=true;
+ $('afNote').textContent='正在保存…';
+ await send(afPending?'autoon':'autooff')
+};
+function afStatus(d,stale){
+ const btn=$('afSwitch'),a=d.autofix;
+ if(!a||stale){btn.disabled=true;$('afNote').textContent='等待守护服务更新';return}
+ if(afPending===a.enabled)afPending=null;
+ if(afPending!==null&&Date.now()>afDeadline){afPending=null;flash('开关未确认，请重试',true)}
+ btn.classList.toggle('on',a.enabled);btn.setAttribute('aria-checked',String(a.enabled));
+ btn.disabled=afPending!==null||healing;
+ const temp=a.temporary.length?' · '+a.temporary.join('、')+' 使用备用线路':'';
+ $('afNote').textContent=afPending!==null?'正在保存…':(!a.enabled?'已关闭，保留当前选线':d.mode==='direct'?'直连模式下暂停':!a.supported?'当前订阅仅监测，不自动换线':a.busy?'正在验证网络与备用线路':'自动换线，必要时重启内核')+temp;
+ const key=JSON.stringify(a.events);
+ if(afKey!==key){
+  afKey=key;
+  const list=$('afList');list.textContent=a.events.length?'':'尚无记录';
+  for(const e of a.events){
+   const row=document.createElement('div');row.textContent=new Date(e.at*1000).toLocaleString('zh-CN',{hour12:false})+' · '+e.text;list.append(row)
+  }
+ }
+}
+function hxStatus(d){
+ hxData=d;
+ const stale=Math.abs(Date.now()/1000-d.time)>45;
+ afStatus(d,stale);
+ const fresh=!stale&&d.last&&d.time-d.last<90;
+ const states=[d.core,d.dns,fresh?!!d.ms:null,fresh&&d.ai_total?(d.ai_ok===d.ai_total?true:d.ai_ok?2:false):null];
+ [...$('hxLine').children].forEach((el,i)=>{
+ const v=stale?null:states[i];el.style.setProperty('--dot','var(--m-'+(v==null?'hint':v===2?'orange':v?'green':'red')+')');
+ el.textContent=['内核','DNS','Google','AI'][i]+' '+(v==null?'待测':i===3?d.ai_ok+'/'+d.ai_total:v?'正常':'异常')
+ });
+ if(healing)return;
+ const advice=stale?'状态已过期，请重新检测':!d.core?'内核未响应，可在高级恢复中重启':!d.dns?'DNS 异常，请检查上网连接':d.mode==='direct'?'当前为直连模式':!fresh?'等待最新探测':!d.ms||!d.aims?'部分线路不可达，可尝试智能换线':!d.active?'智能分流尚未恢复':d.ai_ok<d.ai_total?'部分 AI 服务不可达，请检查 AI 线路':'网络正常，无需操作';
+ $('healMsg').textContent=Date.now()<hxUntil?hxResult:advice
+}
+async function runHeal(op){
+ if(healing||switching)return;
+ const dialog=$('hxDialog');
+ if(op!=='test'){
+ const [name,,note]=fixes[op];
+ if(dialog.showModal){
+ dialog.returnValue='';$('hxTitle').textContent=name;$('hxNote').textContent=note;$('hxYes').textContent=name;
+ $('hxYes').className='m-btn '+(op==='rollback'?'danger':'primary');
+ if(!await new Promise(resolve=>{dialog.onclose=()=>resolve(dialog.returnValue==='yes');dialog.showModal()}))return
+ }else if(!confirm(note))return
+ }
+ healing=true;const buttons=$('healBox').querySelectorAll('button');buttons.forEach(b=>b.disabled=true);
+ const msg=$('healMsg'),start=Date.now(),old=hxData?.last||0;
+ msg.textContent=op==='test'?'正在重新检测…':'正在执行'+fixes[op][0]+'…';
+ try{
+ const response=await fetch(base+(op==='test'?'action':'heal'),{method:'POST',body:new URLSearchParams(op==='test'?{token:tok,cmd:'test'}:{token:tok,op}),signal:AbortSignal.timeout(45000)});
+ if(response.status===403||response.redirected){msg.textContent='登录已过期，请刷新后登录';return}
+ const r=await response.json();if(!r.ok){msg.textContent=r.error||'指令未执行';return}
+ const after=Math.max(old,hxData?.last||0);
+ msg.textContent='已提交，等待新的线路探测…';
+ const end=Date.now()+75000;
+ while(Date.now()<end){
+ await new Promise(resolve=>setTimeout(resolve,1500));
+ const d=hxData;
+ if(!d||d.last<=after||Date.now()/1000-d.time>15||d.testing)continue;
+ if(['restart','rollback'].includes(op)&&Date.now()-start<15000)continue;
+ if(op!=='test'&&(!d.active||!d.core||!d.dns||!d.ms||!d.aims))continue;
+ msg.textContent=(op==='test'?'检测完成':r.msg||'操作已执行')+' · '+(d.core&&d.dns&&d.ms&&d.aims&&d.ai_ok===d.ai_total?(d.active?'智能分流正常':'探测通过，当前未启用分流'):'部分检测未通过');return
+ }
+ msg.textContent='尚未确认恢复，请查看上方状态或重新检测'
+ }catch{msg.textContent='未收到有效响应，请先重新检测，避免重复操作'}
+ finally{hxResult=msg.textContent;hxUntil=Date.now()+20000;healing=false;buttons.forEach(b=>b.disabled=false)}
+}
+async function switchMode(){
+  const btn=$('tunSwitch');
+  if(healing||switching||btn.disabled)return;
+  switching=true;btn.disabled=true;modeSeq++;
+  const cmd=btn.getAttribute('aria-checked')==='true'?'redir':'tun';
+  $('tunNote').textContent='正在保存…';
+  try{
+    const r=await(await fetch(base+'switchmode',{method:'POST',body:new URLSearchParams({token:tok,cmd}),signal:AbortSignal.timeout(12000)})).json();
+    flash(r.ok?'已保存，OpenClash 正在重启':'切换失败，请检查 OpenClash 未保存的设置',!r.ok);
+  }catch{flash('未收到响应，请核对开关状态',true)}
+  finally{switching=false;refresh()}
+}
+async function refresh(){
+  const seq=++modeSeq;
+  try{
+    let d=await(await fetch(base+'status',{cache:'no-store'})).json();if(!d.time)throw Error();
+    if(seq===modeSeq)hxStatus(d);
+    const stale=Date.now()/1000-d.time>45,manual=d.mode==='direct',on=d.active&&!stale;
+    $('engine').textContent=stale?'运行模式待刷新':(d.engine||'读取运行模式…');
+    if(!switching&&seq===modeSeq){
+      const btn=$('tunSwitch');
+      btn.setAttribute('aria-checked',String(d.tunOn===true));
+      btn.disabled=typeof d.tunOn!=='boolean';
+      $('tunNote').textContent=btn.disabled?'模式读取失败':(d.tunOn?'已选 TUN':'已选 Redir-Host')+' · 切换会保存并重启 OpenClash，网络可能短暂中断';
+    }
+    running=on;loadDevices();
+    $('hero').className='m-card '+(on?'':manual?'off':'warn');
+    $('title').textContent=stale?'状态已过期':on?'智能分流中':manual?'已切换直连':!d.guard?'规则待检查':'保护性直连';
+    $('desc').textContent=stale?'请刷新或检查守护服务':on?(d.fail?'海外连接异常，正在复查':'国内优先直连 · 海外按规则选择'):manual?'已绕过代理和代理 DNS':'检查恢复后自动切回';
+    $('dns').textContent=d.dns?'正常':'异常';$('rules').textContent=d.ready+' / '+d.total;
+    $('ms').textContent=d.ms?d.ms+' ms':d.ms===0?'未通过':'—';
+    const aiTot=d.ai_total||0, aiOk=d.ai_ok||0;
+    const aiHead=d.aims?(d.aims+' ms'+(aiTot?' · '+aiOk+'/'+aiTot+' 可达':'')):d.aims===0?(d.ai_misses>=3?'未通过':'复查中'):'检测中';
+    $('codexProbe').textContent=aiHead+' · '+(d.retry?'恢复中':d.notice||'纯往返 RTT');
+    const ap=d.ai_probes;
+    if(ap&&$('aiPills')){
+      const labels=[['codex','Codex'],['antigravity','反重力'],['claude','Claude'],['muse','Muse']];
+      $('aiPills').innerHTML=labels.map(([k,n])=>{
+        const v=ap[k];
+        const txt=v>0?v+'ms':v===0?'超时':'—';
+        const col=v>0?'ok':'';
+        return '<span class="m-badge '+col+'" style="font-size:11px;padding:2px 8px">'+n+' '+txt+'</span>';
+      }).join('');
+    }
+    $('recover').disabled=d.retry;
+    if(on&&!d.fail&&d.ms===0&&d.aims)$('desc').textContent='Google 两个探测地址均未通过，AI 服务可达，保持分流';
+    if(on&&!d.fail&&d.aims===0&&d.ms&&d.ai_misses>=3)$('desc').textContent='AI 服务连续检测失败，请检查 AI 线路';
+    if(!on&&!manual&&!stale)$('desc').textContent=!d.core?'内核离线':!d.dns?'DNS 异常':d.fail?'两条线路均未通过，自动重试中':'正在确认线路恢复';
+    $('safe').textContent=d.guard?'已启用 · '+(d.core?'内核运行中':'内核离线'):'等待防火墙规则';
+    $('probe').textContent=d.testing?'检测中':'检测';$('probe').disabled=d.testing;
+    $('date').textContent='本地配置 '+stamp(d.updated);$('sub').textContent=d.count+' 个节点 · 每日零点检查';
+    $('stamp').textContent='最近探测 '+(d.last?stamp(d.last):'等待中');
+    for(let m of ['smart','direct'])$(m).className=m===d.mode?'sel':'';
+    showGroups(d.groups);
+  }catch(e){if(!healing)$('healMsg').textContent='无法读取状态，请检查连接或重新登录';$('title').textContent='暂时无法读取状态';$('desc').textContent='请刷新页面，确认路由器登录状态';$('hero').className='m-card warn'}
+}
+refresh();setInterval(refresh,4000);
+
+// ---------- Manual Node Picker & Easy Subscription Manager ----------
+let npData=null, npTarget='def', npForceOpen=false, npBusy=false;
+const escHtml=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function renderNodeList(){
+  if(!npData||!npData.ok)return;
+  const g=npTarget==='ai'&&npData.ai_group?npData.ai_group:npData.default_group;
+  if(!g)return;
+  const q=($('npSearch').value||'').trim().toLowerCase();
+  // Shadowrocket-style: show real leaf proxy nodes cleanly (hide meta strategy groups in default list)
+  let items=(g.items||[]).filter(x=>{
+    if(npTarget==='def' && x.is_group) return false;
+    return !q||x.name.toLowerCase().includes(q)||(x.type||'').toLowerCase().includes(q);
+  });
+  // Sort: active first, then lowest positive delay, then untested/timeout
+  items=[...items].sort((a,b)=>{
+    if(a.active!==b.active)return a.active?-1:1;
+    const da=(typeof a.delay==='number'&&a.delay>0)?a.delay:99999;
+    const db=(typeof b.delay==='number'&&b.delay>0)?b.delay:99999;
+    if(da!==db)return da-db;
+    return 0;
+  });
+  if(!items.length){
+    $('npList').innerHTML='<div style="padding:18px;text-align:center;color:var(--m-hint);font-size:13px">没有匹配的节点</div>';
+    return;
+  }
+  $('npList').replaceChildren(...items.map(it=>{
+    const b=document.createElement('button');
+    b.type='button';b.className='np-item'+(it.active?' active':'');
+    const dlyCls=it.delay>0?(it.delay<250?'fast':it.delay<650?'mid':'bad'):it.delay===0?'bad':'';
+    const dlyTxt=it.delay>0?(it.delay+' ms'):it.delay===0?'超时':'—';
+    const typeLbl=it.is_group?'策略组 · '+it.type:(it.type||'节点');
+    b.innerHTML='<div class="np-left"><span class="np-dot"></span><div style="min-width:0"><div class="np-n">'+escHtml(it.name)+'</div><span class="np-meta">'+escHtml(typeLbl)+'</span></div></div><span class="np-dly '+dlyCls+'">'+dlyTxt+'</span>';
+    b.onclick=()=>pickNode(g.name,it.name);
+    return b;
+  }));
+}
+
+async function loadNodes(){
+  try{
+    const d=await(await fetch(base+'nodes',{cache:'no-store'})).json();
+    if(!d.ok)return;
+    npData=d;
+    const manual=d.manual||npForceOpen;
+    $('npAutoBtn').className=manual?'':'on';
+    $('npManualBtn').className=manual?'on':'';
+    $('npPanel').hidden=!manual;
+    $('npBadge').textContent=d.manual?'手动锁定':'自动优选';
+    $('npBadge').className='m-badge '+(d.manual?'accent':'ok');
+    const dg=d.default_group, ag=d.ai_group;
+    $('npTabAi').hidden=!ag;
+    if(!ag&&npTarget==='ai')npTarget='def';
+    $('npSummary').textContent='日常：'+(dg?dg.effective:'—')+(ag?'　·　AI：'+ag.effective:'');
+    if(manual)renderNodeList();
+  }catch(e){}
+}
+
+window.setNodeTarget=function(t){
+  npTarget=t;
+  $('npTabDef').className=t==='def'?'on':'';
+  $('npTabAi').className=t==='ai'?'on':'';
+  renderNodeList();
+};
+
+window.setNodeMode=async function(m){
+  if(m==='manual'){
+    npForceOpen=true;
+    $('npAutoBtn').className='';$('npManualBtn').className='on';
+    $('npPanel').hidden=false;
+    await loadNodes();
+    renderNodeList();
+    return;
+  }
+  npForceOpen=false;
+  $('npAutoBtn').disabled=true;
+  try{
+    const r=await(await fetch(base+'nodes',{method:'POST',body:new URLSearchParams({token:tok,op:'auto'})})).json();
+    flash(r.ok?(r.msg||'已切回自动故障转移'):(r.error||'切换失败'),!r.ok);
+    await loadNodes();
+    setTimeout(refresh,800);
+  }catch{flash('切换失败，请重试',true)}
+  finally{$('npAutoBtn').disabled=false}
+};
+
+async function pickNode(grp,node){
+  if(npBusy)return;npBusy=true;
+  flash('正在切换至 '+node+'…');
+  try{
+    const r=await(await fetch(base+'nodes',{method:'POST',body:new URLSearchParams({token:tok,op:'pick',group:grp,node})})).json();
+    flash(r.ok?(r.msg||'已切换'):(r.error||'切换失败'),!r.ok);
+    await loadNodes();
+    setTimeout(refresh,800);
+  }catch{flash('切换失败，请检查登录状态',true)}
+  finally{npBusy=false}
+}
+
+window.testCurGroup=async function(){
+  if(!npData||npBusy)return;
+  const g=npTarget==='ai'&&npData.ai_group?npData.ai_group:npData.default_group;
+  if(!g)return;
+  npBusy=true;$('npTestBtn').disabled=true;$('npTestBtn').textContent='测速中…';
+  try{
+    const r=await(await fetch(base+'nodes',{method:'POST',body:new URLSearchParams({token:tok,op:'test',group:g.name}),signal:AbortSignal.timeout(15000)})).json();
+    flash(r.ok?(r.msg||'测速完成'):(r.error||'测速失败'),!r.ok);
+    await loadNodes();
+  }catch{flash('测速超时，请稍后重试',true)}
+  finally{npBusy=false;$('npTestBtn').disabled=false;$('npTestBtn').textContent='一键测速'}
+};
+
+async function loadSubs(){
+  try{
+    const d=await(await fetch(base+'subs',{cache:'no-store'})).json();
+    if(!d.ok)return;
+    const list=$('subList');
+    if(!d.items||!d.items.length){
+      list.innerHTML='<div class="sub-row"><small class="m-sub">暂无已保存的订阅，点击右上角「+ 导入订阅」添加</small></div>';
+      return;
+    }
+    list.replaceChildren(...d.items.map(s=>{
+      const row=document.createElement('div');row.className='sub-row';
+      const tm=s.mtime?new Date(s.mtime*1000).toLocaleDateString('zh-CN')+' '+new Date(s.mtime*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}):'未下载';
+      row.innerHTML='<div class="m-row-main"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>'+escHtml(s.name)+'</b>'+(s.active?'<span class="m-badge ok">使用中</span>':'')+'<span class="m-badge">'+s.proxies+' 节点</span></div><small>'+escHtml(s.url_masked)+' · 更新 '+tm+'</small></div><div class="sub-ops"></div>';
+      const ops=row.querySelector('.sub-ops');
+      if(!s.active){
+        const use=document.createElement('button');use.type='button';use.className='m-btn primary sm';use.textContent='启用';
+        use.onclick=()=>subAction('activate',s.name,'切换到「'+s.name+'」并重启 OpenClash（约 15 秒）？');
+        ops.append(use);
+      }
+      if(s.has_url){
+        const upd=document.createElement('button');upd.type='button';upd.className='m-btn ghost sm';upd.textContent='更新';
+        upd.onclick=()=>subAction('update',s.name);
+        ops.append(upd);
+      }
+      if(!s.active){
+        const del=document.createElement('button');del.type='button';del.className='m-btn danger sm';del.textContent='删除';
+        del.onclick=()=>subAction('delete',s.name,'确定永久删除订阅「'+s.name+'」？');
+        ops.append(del);
+      }
+      return row;
+    }));
+  }catch(e){}
+}
+
+async function subAction(op,name,ask){
+  if(ask&&!confirm(ask))return;
+  flash(op==='update'?'正在拉取最新订阅…':op==='activate'?'正在切换配置并重启内核…':'正在删除…');
+  try{
+    const r=await(await fetch(base+'subs',{method:'POST',body:new URLSearchParams({token:tok,op,name}),signal:AbortSignal.timeout(28000)})).json();
+    flash(r.ok?(r.msg||'操作成功'):(r.error||'操作失败'),!r.ok);
+    loadSubs();
+    if(op==='activate'||op==='update')setTimeout(()=>{refresh();loadNodes()},6000);
+  }catch{flash('请求超时，内核可能正在重启，请稍后刷新',true)}
+}
+
+window.openSubModal=function(){
+  $('subName').value='';$('subUrl').value='';$('subErr').textContent='';
+  $('subModalBg').classList.add('open');
+};
+window.closeSubModal=function(){$('subModalBg').classList.remove('open')};
+$('subModalBg').onclick=e=>{if(e.target===$('subModalBg'))closeSubModal()};
+
+window.submitSub=async function(){
+  const name=$('subName').value.trim(), url=$('subUrl').value.trim();
+  const act=$('subActSw').classList.contains('on')?'1':'0';
+  if(!name){$('subErr').textContent='请填写订阅名称';return}
+  if(!/^https?:\/\//i.test(url)){$('subErr').textContent='请粘贴有效的 http:// 或 https:// 订阅链接';return}
+  $('subErr').textContent='';$('subSave').disabled=true;$('subSave').textContent='下载校验中…';
+  try{
+    const r=await(await fetch(base+'subs',{method:'POST',body:new URLSearchParams({token:tok,op:'add',name,url,activate:act}),signal:AbortSignal.timeout(30000)})).json();
+    if(!r.ok){$('subErr').textContent=r.error||'导入失败';return}
+    closeSubModal();
+    flash(r.msg||'导入成功');
+    loadSubs();
+    if(act==='1')setTimeout(()=>{refresh();loadNodes()},8000);
+  }catch{$('subErr').textContent='下载超时或网络异常，请检查订阅链接是否可访问'}
+  finally{$('subSave').disabled=false;$('subSave').textContent='下载并导入'}
+};
+
+loadNodes(); loadSubs();
+setInterval(()=>{if(!document.hidden&&!npBusy)loadNodes()},12000);
+
+(()=>{
+  const el=id=>document.getElementById(id),box=el('meterDetail');
+  el('meterToggle').onclick=()=>{box.hidden=!box.hidden;el('meterArrow').textContent=box.hidden?'详情 ▴':'收起 ▾';el('meterToggle').setAttribute('aria-expanded',String(!box.hidden))};
+  const fmt=b=>{let i=0;while(b>=1024&&i<4){b/=1024;i++}return b.toFixed(i>2?2:i>1?1:0)+[' B',' KB',' MB',' GB',' TB'][i]};
+  const tm=t=>new Date(t*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
+  async function update(){
+    try{
+      if(document.hidden)return;
+      const d=await(await fetch('/cgi-bin/luci/admin/services/routeguard/meter',{cache:'no-store'})).json();
+      if(!d.rows||Date.now()/1000-d.time>15)throw Error();
+      const rows=Object.values(d.rows),sum=k=>rows.reduce((n,r)=>n+r[k],0),q=d.quota;
+      el('meterSpeed').innerHTML='<span class="down">↓ '+fmt(sum('downs'))+'/s</span>　<span class="up">↑ '+fmt(sum('ups'))+'/s</span>';
+      if(q&&q.total){
+        const left=Math.max(0,q.total-q.used),pct=100*left/q.total;
+        el('meterLeft').textContent='余 '+fmt(left);
+        el('quotaHead').textContent='订阅剩余 '+fmt(left)+' / '+fmt(q.total)+' · '+pct.toFixed(1)+'%';
+        el('quotaBar').value=pct;
+        el('quotaDate').textContent='订阅已用 '+fmt(q.used)+' · '+tm(q.ts)+' 更新'+(d.time-q.ts>1200?'（待刷新）':'');
+      }else el('quotaHead').textContent='订阅余量暂不可用';
+      el('today').textContent='今日设备流量 · '+fmt(sum('up')+sum('down'));
+      const list=document.createDocumentFragment();
+      for(const r of rows.sort((a,b)=>b.down+b.up-a.down-a.up)){
+        const row=document.createElement('div');row.className='tr';
+        for(const [v,c] of [[r.name,''],[fmt(r.downs),'down'],[fmt(r.ups),'up'],[fmt(r.up+r.down),'']]){
+          const s=document.createElement('span');s.textContent=v;s.className=c;row.append(s);
+        }
+        const ip=document.createElement('small');ip.textContent=r.ip;row.firstChild.append(ip);list.append(row);
+      }
+      el('meterRows').replaceChildren(list);
+      el('meterNote').textContent='从 '+tm(d.start)+' 起统计 · 每 2 秒刷新。';
+    }catch{el('meterSpeed').textContent='数据暂不可用';el('meterLeft').textContent='';box.hidden=true;el('meterArrow').textContent='详情 ▴'}
+    finally{setTimeout(update,2000)}
+  }
+  update();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+ns=mateup
+inside(){ ip netns exec "$ns" "$@"; }
+if [ "${1:-}" = clean ];then
+ if [ -e /var/run/netns/$ns ];then
+  for pid in $(ip netns pids "$ns");do kill "$pid" 2>/dev/null || :;done
+  sleep 1
+  inside ip link set eth0 down || :
+  inside ip link set eth0 netns 1 || :
+  ip netns del "$ns"
+ fi
+ ip link del matewan 2>/dev/null || :
+ exit 0
+fi
+[ "$(uci -q get network.wan.ifname)" = matewan ] || exit 0
+if [ ! -e /var/run/netns/$ns ];then ip netns add "$ns";fi
+if ! inside ip link show eth0 >/dev/null 2>&1; then
+ [ ! -e /sys/class/net/eth0/master ] || exit 1
+ ip link set eth0 down
+ ip link set eth0 netns "$ns"
+fi
+inside ip link set eth0 down
+inside sh /etc/matemode/nat
+if ! ip link show matewan >/dev/null 2>&1;then
+ ip link add matewan type veth peer name inner netns "$ns"
+fi
+inside ip addr replace 172.31.254.1/30 dev inner
+inside ip link set inner up
+ip link set matewan up
+inside ip link set eth0 up
+ifup wan
+exec ip netns exec "$ns" /sbin/udhcpc -B -f -i eth0 -s /etc/matemode/lease -t 4 -T 2 -A 4

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0a0d14" media="(prefers-color-scheme:dark)"><style>html{background:#f5f6f8}@media(prefers-color-scheme:dark){html{background:#0a0d14}}</style>
+<title>上网模式 · Mate NAS</title>
+<link rel="stylesheet" href="/luci-static/mate-ui/mate.css?v=2">
+</head>
+<body class="mode" data-mate-page="mode">
+<div class="m-shell">
+  <div class="m-topbar">
+    <div class="m-topbar-left">
+      <a class="m-pill-link" href="/cgi-bin/luci/admin/services/matehome">‹ 概览</a>
+      <span class="m-topbar-title">上网模式</span>
+    </div>
+    <div class="m-topbar-right">
+      <span class="m-badge">M28C</span>
+    </div>
+  </div>
+
+  <section class="m-card" id="hero">
+    <div class="m-eyebrow">Mate NAS · 当前模式</div>
+    <h1 class="m-h1" id="title">正在读取…</h1>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px">
+      <span class="m-badge accent" id="path">—</span>
+      <span class="m-sub" id="status">检测中</span>
+    </div>
+  </section>
+
+  <section class="m-card m-card-tight">
+    <div class="m-row"><div class="m-row-main"><b>前置 RJ45</b></div><b id="port">—</b></div>
+    <div class="m-row"><div class="m-row-main"><b>网线状态</b></div><b id="cable">—</b></div>
+    <div class="m-row"><div class="m-row-main"><b>有线 WAN 地址</b></div><b id="addr">—</b></div>
+    <div class="m-row"><div class="m-row-main"><b>Wi-Fi 管理地址</b></div><b>192.168.1.1</b></div>
+  </section>
+
+  <section class="m-card">
+    <p class="m-sub" id="note" style="color:var(--m-orange);margin-bottom:6px"></p>
+    <p class="m-sub" id="tips" style="margin-bottom:14px"></p>
+    <button type="button" class="m-btn primary block" disabled id="go">读取中…</button>
+    <p class="m-sub" id="error" style="color:var(--m-red);margin-top:8px"></p>
+  </section>
+
+  <section class="m-card">
+    <b style="display:block;margin-bottom:6px">切换前请先连上这台 CPE 的 Wi-Fi</b>
+    <p class="m-sub" style="margin-bottom:8px;line-height:1.65">回家时先切到有线路由，等页面提示网口已隔离，再将主路由的 LAN 口接到 CPE 的 RJ45。上级需提供 IPv4 DHCP（即使主路由同为 192.168.1.1 也已自动隔离网段冲突）。外出时先拔网线，再切回 5G。</p>
+    <p class="m-sub" style="line-height:1.65">切换会短暂断网，Wi-Fi 名称、密码、管理地址和 OpenClash/广告过滤/NAS 配置均保持不变。有线模式暂停蜂窝拨号，不消耗 SIM 卡流量。</p>
+  </section>
+</div>
+
+<script src="/luci-static/mate-ui/mate.js?v=2"></script>
+<script>
+const $=id=>document.getElementById(id),base='/cgi-bin/luci/admin/services/matemode/';let target='',busy=false;
+async function load(){
+  try{
+    let d=await(await fetch(base+'status',{cache:'no-store'})).json();
+    if(busy)return;
+    let r=d.router;target=r?'cpe':'router';
+    $('title').textContent=d.busy?'切换中…':r?'有线路由':'5G CPE';
+    $('path').textContent=r?'RJ45 WAN → Wi-Fi':'FM350-GL → Wi-Fi + LAN';
+    $('status').textContent=d.online?'已建立默认路由':r?(d.cable?'等待 DHCP 分配地址':'等待接入网线'):'等待蜂窝拨号';
+    $('port').textContent=r?'WAN · DHCP':'LAN · 局域网';
+    $('cable').textContent=d.cable===null?'检测中':d.cable?'已连接':'未连接';
+    $('addr').textContent=d.ip||'—';
+    $('note').textContent=!d.busy&&d.online&&!r?'':d.note;
+    $('tips').textContent=r?'切回后 RJ45 会恢复为 LAN 口，请先拔下上级网线。':'网口上的电脑将断开，请勿提前接入上级路由器。';
+    $('go').textContent=d.busy?'正在切换…':r&&d.cable?'请先拔下网线':r?'切回 5G CPE':'切换到有线路由';
+    $('go').disabled=d.busy||(r&&d.cable===true);
+  }catch{$('go').disabled=true;$('status').textContent='等待管理连接恢复，请确认已连接 CPE Wi-Fi'}
+}
+$('go').onclick=async()=>{
+  busy=true;$('go').disabled=true;$('error').textContent='';
+  try{
+    let d=await(await fetch(base+'change',{method:'POST',body:new URLSearchParams({token:'<%=token%>',op:target})})).json();
+    $('error').textContent=d.error||'';
+    if(!d.error)MateUI.toast('模式切换已提交');
+  }catch{$('error').textContent='连接中断，请重新连上 Wi-Fi 查看模式'}
+  finally{busy=false;load()}
+};
+load();setInterval(()=>{if(!document.hidden&&!busy)load()},4000);
+</script>
+</body>
+</html>

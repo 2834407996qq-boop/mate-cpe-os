@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0a0d14" media="(prefers-color-scheme:dark)"><style>html{background:#f5f6f8}@media(prefers-color-scheme:dark){html{background:#0a0d14}}</style>
+<title>蜂窝网络 · Mate NAS</title>
+<link rel="stylesheet" href="/luci-static/mate-ui/mate.css?v=2">
+<style>
+.fm-hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.fm-hero-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+@media(max-width:560px){.fm-hero-stats{grid-template-columns:repeat(2,1fr)}}
+.bags{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:14px}
+@media(min-width:560px){.bags{grid-template-columns:1fr 1fr}}
+.bag{background:var(--m-surface-2);border-radius:16px;padding:14px 16px}
+.bag h3{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--m-hint)}
+.bag strong{font-size:28px;font-weight:750;letter-spacing:-.025em}
+.bag em{font-style:normal;font-size:13px;color:var(--m-hint);margin-left:4px}
+.bag small{display:block;font-size:12px;color:var(--m-hint);margin-top:6px}
+.bag.campus strong{color:var(--m-green)}
+.bag.nat strong{color:var(--m-accent)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+@media(max-width:520px){.metrics{grid-template-columns:1fr}}
+.metric-box{background:var(--m-surface-2);border-radius:14px;padding:12px 14px}
+.metric-box small{display:block;font-size:12px;color:var(--m-hint)}
+.metric-box strong{display:block;font-size:20px;font-weight:700;margin:2px 0 8px}
+.metric-box em{font-style:normal;font-size:12px;color:var(--m-hint)}
+.chart{width:100%;height:96px;display:block;margin:8px 0}
+.rf-tools{display:inline-flex;padding:3px;border-radius:999px;background:var(--m-surface-2);gap:2px}
+.rf-tools button{
+  border:0;background:transparent;color:var(--m-hint);font:600 12px inherit;
+  padding:5px 11px;border-radius:999px;cursor:pointer;
+}
+.rf-tools button[aria-pressed="true"]{background:var(--m-surface);color:var(--m-accent);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.dl-list{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}
+@media(max-width:480px){.dl-list{grid-template-columns:1fr}}
+.dl-list>div{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--m-divider);gap:8px}
+.dl-list dt{font-size:13px;color:var(--m-hint)}
+.dl-list dd{margin:0;font-size:13.5px;font-weight:600;text-align:right;overflow-wrap:anywhere}
+.qos-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}
+@media(max-width:520px){.qos-grid{grid-template-columns:1fr}}
+.qos-grid strong em{font-style:normal;font-size:13px;font-weight:500;color:var(--m-hint)}
+.down{color:var(--m-green)}
+.up{color:var(--m-accent)}
+#warn:empty{display:none}
+#warn{padding:11px 16px;border-radius:16px;background:var(--m-orange-bg);color:var(--m-orange);font-size:13px;font-weight:600;margin-bottom:14px}
+#smsBody{white-space:pre-wrap;font-size:12.5px;line-height:1.6;color:var(--m-ink-2);background:var(--m-surface-2);padding:12px;border-radius:12px;margin-top:8px}
+.link-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.foot-ctrl{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+</style>
+</head>
+<body data-mate-page="fm350">
+<div class="m-shell">
+  <div class="m-topbar">
+    <div class="m-topbar-left">
+      <a class="m-pill-link" href="/cgi-bin/luci/admin/services/matehome">‹ 概览</a>
+      <span class="m-topbar-title">蜂窝网络</span>
+    </div>
+    <div class="m-topbar-right">
+      <button type="button" class="m-icon-btn" id="refresh">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0 2 5.3"/><path d="M20 4v7h-7"/></svg>
+        刷新
+      </button>
+    </div>
+  </div>
+
+  <section class="m-card">
+    <div class="fm-hero-top">
+      <div>
+        <div class="m-eyebrow">FIBOCOM · FM350-GL</div>
+        <h1 class="m-h1" id="rat">读取中…</h1>
+        <p class="m-sub" id="op">正在连接模块…</p>
+      </div>
+      <span class="m-badge ok" id="link">检测中</span>
+    </div>
+    <div class="fm-hero-stats">
+      <div class="m-kpi"><small>工作频段</small><strong id="band">—</strong></div>
+      <div class="m-kpi"><small>下行带宽</small><strong id="width">—</strong></div>
+      <div class="m-kpi"><small>物理小区 PCI</small><strong id="pci">—</strong></div>
+      <div class="m-kpi"><small>模块温度</small><strong id="temp">—</strong></div>
+    </div>
+  </section>
+
+  <section class="m-card" id="quotaBox">
+    <div class="m-card-head">
+      <h2>中国移动 · 剩余流量</h2>
+      <button type="button" class="m-btn primary sm" id="ask">查询流量</button>
+    </div>
+    <div class="bags" id="bags" hidden></div>
+    <div id="headline" style="margin-bottom:8px">
+      <strong id="balance" style="font-size:26px;font-weight:750">等待回执</strong>
+      <em id="unit" style="font-style:normal;color:var(--m-hint);margin-left:4px"></em>
+    </div>
+    <div id="numbers" style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--m-hint);margin-bottom:6px">
+        <span id="used">使用本机 SIM 卡查询</span><small id="ratio"></small>
+      </div>
+      <progress hidden id="bar" class="m-prog" max="100"></progress>
+      <small id="quotaNote" class="m-sub" style="display:block;margin-top:6px">向 10086 发送免费短信 CXLL</small>
+    </div>
+    <small id="feedback" class="m-sub" role="status" style="display:block"></small>
+    <details hidden id="receipt" style="margin-top:10px">
+      <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--m-accent)">查看 10086 套餐明细</summary>
+      <div id="smsBody"></div>
+    </details>
+  </section>
+
+  <div id="warn" role="status"></div>
+
+  <div class="m-grid-2">
+    <section class="m-card">
+      <div class="m-card-head">
+        <h2>无线信号</h2>
+        <small class="m-sub" id="stamp">等待采样</small>
+      </div>
+      <div class="metrics" id="metrics"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <small class="m-sub" id="range"></small>
+        <div class="rf-tools">
+          <button type="button" data-i="1" aria-pressed="true">RSRP</button>
+          <button type="button" data-i="2">RSRQ</button>
+          <button type="button" data-i="3">SINR</button>
+        </div>
+      </div>
+      <svg id="rf" class="chart" viewBox="0 0 320 92" preserveAspectRatio="none">
+        <defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".22"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+        <path d="M0 16H320M0 46H320M0 78H320" stroke="var(--m-divider)" stroke-width="1"/>
+        <path id="fill" fill="url(#fade)"/>
+        <path id="trace" stroke="currentColor" stroke-width="1.8" vector-effect="non-scaling-stroke" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle id="last" r="3.2" fill="currentColor"/>
+      </svg>
+      <small class="m-sub" id="rfInfo"></small>
+    </section>
+
+    <section class="m-card">
+      <div class="m-card-head">
+        <h2>实时速率</h2>
+        <small class="m-sub">eth1 · 蜂窝接口</small>
+      </div>
+      <div class="m-kv" style="margin-bottom:8px">
+        <div class="m-kpi"><small>↓ 下载</small><strong class="down" id="down">—</strong></div>
+        <div class="m-kpi"><small>↑ 上传</small><strong class="up" id="up">—</strong></div>
+      </div>
+      <svg class="chart" viewBox="0 0 320 92" preserveAspectRatio="none">
+        <path d="M0 16H320M0 46H320M0 78H320" stroke="var(--m-divider)" stroke-width="1"/>
+        <path id="rx" stroke="var(--m-green)" fill="none" stroke-width="1.8" stroke-linecap="round"/>
+        <path id="tx" stroke="var(--m-accent)" fill="none" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      <small class="m-sub" id="scale" style="display:block;margin-bottom:10px">等待第二次采样</small>
+      <dl class="dl-list" id="usage" style="grid-template-columns:1fr"></dl>
+    </section>
+  </div>
+
+  <section class="m-card">
+    <div class="m-card-head">
+      <h2>SIM 卡 · 服务质量</h2>
+      <small class="m-sub" id="apn">读取中</small>
+    </div>
+    <div class="qos-grid">
+      <div class="m-kpi"><small id="kind">QCI / 5QI</small><strong id="level">—</strong></div>
+      <div class="m-kpi"><small>↓ 下行上限</small><strong class="down" id="qdl">—</strong></div>
+      <div class="m-kpi"><small>↑ 上行上限</small><strong class="up" id="qul">—</strong></div>
+    </div>
+    <small class="m-sub" id="qnote" style="display:block"></small>
+    <details style="margin-top:8px">
+      <summary style="cursor:pointer;font-size:12.5px;color:var(--m-accent);font-weight:600">如何看签约速率？</summary>
+      <p class="m-sub" style="margin-top:6px;line-height:1.6">5G SA 显示 5QI，LTE 显示 QCI。上下行采用运营商下发的 Session-AMBR（单位 Mbps），代表当前数据会话的聚合速率上限，实际网速还受信号与基站负载影响。</p>
+    </details>
+  </section>
+
+  <div class="m-grid-2">
+    <section class="m-card">
+      <div class="m-card-head"><h2>服务小区</h2><small class="m-sub" id="plmn"></small></div>
+      <dl class="dl-list" id="cell" style="grid-template-columns:1fr"></dl>
+    </section>
+
+    <section class="m-card">
+      <div class="m-card-head"><h2>接口诊断</h2><small class="m-sub">eth1 / USB</small></div>
+      <div class="m-table-wrap">
+        <table class="m-table">
+          <thead><tr><th>接口累计</th><th>接收 RX</th><th>发送 TX</th></tr></thead>
+          <tbody id="packet"></tbody>
+        </table>
+      </div>
+      <dl class="dl-list" id="diag" style="grid-template-columns:1fr;margin-top:8px"></dl>
+    </section>
+  </div>
+
+  <details class="m-details">
+    <summary id="ns">邻区列表</summary>
+    <div class="m-details-body m-table-wrap">
+      <table class="m-table">
+        <thead><tr><th>制式</th><th>频点</th><th>PCI</th></tr></thead>
+        <tbody id="neighbors"></tbody>
+      </table>
+    </div>
+  </details>
+
+  <details class="m-details">
+    <summary>模块信息与管理入口</summary>
+    <div class="m-details-body">
+      <dl class="dl-list" id="module"></dl>
+      <div class="link-row">
+        <a class="m-btn ghost sm" href="/cgi-bin/luci/admin/modem/qmodem/modem_sms">短信管理 ↗</a>
+        <a class="m-btn ghost sm" href="/cgi-bin/luci/admin/modem/qmodem/dial_overview">拨号设置 ↗</a>
+        <a class="m-btn ghost sm" href="/cgi-bin/luci/admin/modem/qmodem/modem_debug">频段调试 ↗</a>
+        <a class="m-btn ghost sm" href="/cgi-bin/luci/admin/services/fm350webui">原版面板 ↗</a>
+      </div>
+    </div>
+  </details>
+
+  <div class="foot-ctrl">
+    <small class="m-sub">仅在页面可见时自动采样</small>
+    <select id="interval" class="m-select" style="width:auto;padding:6px 12px;font-size:13px" aria-label="刷新间隔">
+      <option value="3">每 3 秒</option>
+      <option value="10">每 10 秒</option>
+      <option value="30">每 30 秒</option>
+      <option value="0">手动刷新</option>
+    </select>
+  </div>
+</div>
+
+<script src="/luci-static/mate-ui/mate.js?v=2"></script>
+<script>
+const $=id=>document.getElementById(id),write=(id,v)=>$(id).textContent=v??'—';
+const unit=(v,u)=>v==null?'—':v+' '+u;
+function list(id,rows){$(id).replaceChildren(...rows.map(([k,v])=>{let r=document.createElement('div');for(let [tag,x] of [['dt',k],['dd',v]]){let e=document.createElement(tag);e.textContent=x??'—';r.append(e)}return r}))}
+const fmt=v=>v==null?'—':v>=1048576?(v/1048576).toFixed(2)+' MB/s':v>=1024?(v/1024).toFixed(1)+' KB/s':Math.round(v)+' B/s';
+const bytes=v=>v==null?'—':v>=2**30?(v/2**30).toFixed(2)+' GB':(v/2**20).toFixed(1)+' MB';
+let prev,historyData=[],timer,busy=false;
+function speed(d){
+  let dt=prev?d.tick-prev.tick:0;
+  if(dt>0&&dt<65&&['rx','tx'].every(k=>d[k]!=null&&prev[k]!=null&&d[k]>=prev[k])){
+    let a=(d.rx-prev.rx)/dt,b=(d.tx-prev.tx)/dt;
+    write('down',fmt(a));write('up',fmt(b));historyData.push([a,b]);if(historyData.length>40)historyData.shift();
+    let peak=Math.max(...historyData.flat()),max=Math.max(1,peak);
+    ['rx','tx'].forEach((id,i)=>$(id).setAttribute('d',historyData.map((p,j)=>(j?'L':'M')+(j*320/Math.max(1,historyData.length-1))+' '+(86-78*p[i]/max)).join(' ')));
+    write('scale','最近 '+historyData.length+' 次采样 · 峰值 '+fmt(peak));
+  }else{
+    historyData=[];write('down','—');write('up','—');write('scale','等待第二次采样');
+    for(let id of ['rx','tx'])$(id).removeAttribute('d');
+  }
+  prev=d;list('usage',[['接口累计下载',bytes(d.rx)],['接口累计上传',bytes(d.tx)]]);
+}
+let metric=1,lastData;
+function plot(d){
+  const hist=d.hist||[],v=hist.map(r=>r[metric]),vals=v.filter(x=>x!=null);
+  $('rf').style.color=['','var(--m-green)','var(--m-accent)','#8b5cf6'][metric];
+  const clock=t=>new Date(t*1000).toTimeString().slice(0,8);
+  write('range',hist.length?clock(hist[0][0])+' – '+clock(hist.at(-1)[0]):'暂无采样');
+  $('last').style.visibility='hidden';
+  for(let id of ['fill','trace'])$(id).setAttribute('d','');
+  if(!vals.length){write('rfInfo','暂无有效读数');return}
+  let lo=Math.min(...vals),hi=Math.max(...vals),span=Math.max(hi-lo,4),mid=(hi+lo)/2;
+  let path='',area='',pen=false;
+  v.forEach((x,i)=>{
+    if(x==null){pen=false;return}
+    let px=hist.length===1?160:3+314*(hist[i][0]-hist[0][0])/Math.max(1,hist.at(-1)[0]-hist[0][0]),py=46-(x-mid)*72/span;
+    path+=(pen?'L':'M')+px+' '+py;area+=(pen?'L':'M'+px+' 92L')+px+' '+py;
+    if(v[i+1]==null)area+='L'+px+' 92Z';
+    pen=true;
+    $('last').setAttribute('cx',px);$('last').setAttribute('cy',py);$('last').style.visibility='visible';
+  });
+  $('trace').setAttribute('d',path);$('fill').setAttribute('d',area);
+  write('rfInfo',vals.length===1?'已采集首个样本，等待下一次更新':vals.length+' 个样本 · 最低 '+lo+' · 平均 '+(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1)+' · 最高 '+hi+(metric===1?' dBm':' dB'));
+}
+for(let btn of document.querySelectorAll('[data-i]'))btn.onclick=()=>{metric=+btn.dataset.i;for(let x of btn.parentNode.children)x.setAttribute('aria-pressed',String(x===btn));if(lastData)plot(lastData)};
+function more(d,c){
+  lastData=d;plot(d);
+  const q=d.carrier===1&&d.now-d.qtime<90?d.qos:null;
+  write('apn',q?q.apn+' · CID '+q.cid:'暂无数据');
+  write('kind',q?q.kind+' 等级':'QCI / 5QI');write('level',q?.level);
+  for(const k of ['dl','ul']){
+    write('q'+k,q?.[k]?String(q[k]/1000):'—');
+    if(q?.[k]){let u=document.createElement('em');u.textContent=' Mbps';$('q'+k).append(u)}
+  }
+  write('qnote',q?(q.kind==='5QI'?'Session-AMBR':'APN-AMBR')+' · '+new Date(d.qtime*1000).toLocaleTimeString('zh-CN',{hour12:false})+(q.dl&&q.ul?' 更新':' · 未完整上报速率'):'未获取到上网会话参数，等待下次采样');
+  write('width',unit(d.ca?.dl??c.bw,'MHz'));write('pci',c.pci);
+  $('link').className='m-badge '+(d.carrier===1?'ok':'warn');
+  let changes=(d.hist||[]).filter((r,i,h)=>i&&(r[4]!==h[i-1][4]||r[5]!==h[i-1][5])).length;
+  list('cell',[['主频段',c.band],['频点 ARFCN',c.freq],['下行带宽',unit(d.ca?.dl??c.bw,'MHz')],['上行带宽',unit(d.ca?.ul,'MHz')],['物理小区 PCI',c.pci],['跟踪区 TAC',c.tac],['小区 ID',c.cid],['辅载波数量',d.ca?.secondary],['窗口内小区变化',changes+' 次'],['邻区频点数',new Set((d.neighbors||[]).map(n=>n.freq)).size]]);
+  const st=d.stats||{},fmtN=v=>v==null?'—':v.toLocaleString('en-US');
+  $('packet').replaceChildren(...[['数据包','packets'],['错误包','errors'],['丢弃包','dropped']].map(([label,key])=>{let r=document.createElement('tr');for(let v of [label,fmtN(st['rx_'+key]),fmtN(st['tx_'+key])])r.insertCell().textContent=v;return r}));
+  list('diag',[['最大传输单元 MTU',unit(d.mtu,'B')],['链路状态变化',unit(d.changes,'次')],['USB 协商速率',unit(d.usb,'Mbps')]]);
+}
+function show(d){
+  const c=d.cells?.[0]||{},age=d.now-(d.stamp||0);
+  write('rat',d.rat||'蜂窝网络');write('op',d.op||'运营商待获取');write('link',d.carrier===1?'链路已连接':d.carrier===0?'链路断开':'未识别接口');
+  write('band',c.band||'—');write('temp',d.now-d.ts<45?unit(d.temp,'°C'):'—');
+  write('warn',!d.stamp?'暂未读到小区信息，稍后自动重试':age>30?(d.waiting?'串口忙，等待采样':'信号采样延迟')+' · 上次读数距今 '+age+' 秒':'');
+  write('stamp',d.stamp?'采样 '+new Date(d.stamp*1000).toLocaleTimeString('zh-CN',{hour12:false}):'等待采样');
+  $('metrics').replaceChildren(...[['强度 RSRP',c.p,'dBm',-125,-75],['质量 RSRQ',c.q,'dB',-24,-3],['信噪比 SINR',c.s,'dB',-10,30]].map(([label,v,u,lo,hi])=>{
+    let el=document.createElement('div');el.className='metric-box';
+    el.innerHTML='<small></small><strong></strong><progress class="m-prog" max="100"></progress>';
+    el.firstChild.textContent=label;el.children[1].textContent=v??'—';
+    let e=document.createElement('em');e.textContent=' '+u;el.children[1].append(e);
+    el.lastChild.value=v==null?0:Math.max(0,Math.min(100,(v-lo)*100/(hi-lo)));return el;
+  }));
+  write('plmn',c.plmn?'PLMN '+c.plmn:'');more(d,c);
+  const n=d.neighbors||[];write('ns','邻区列表 · '+n.length);
+  $('neighbors').replaceChildren(...n.map(r=>{let tr=document.createElement('tr');for(let k of ['rat','freq','pci'])tr.insertCell().textContent=r[k];return tr}));
+  list('module',[['型号','广和通 FM350-GL'],['固件版本',d.fw],['USB 链路',unit(d.usb,'Mbps')],['数据接口','eth1'],['控制端口','ttyUSB1']]);
+  speed(d);
+}
+function schedule(){clearTimeout(timer);if(+$('interval').value&&!document.hidden)timer=setTimeout(load,prev&&!historyData.length&&prev.rx!=null?1000:+$('interval').value*1000)}
+async function load(){
+  if(busy)return;busy=true;$('refresh').disabled=true;
+  try{let r=await fetch('/cgi-bin/luci/admin/services/fm350dash/status',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();show(await r.json())}
+  catch{write('warn','读取失败，数据已暂停更新。请检查连接或重新登录路由器。')}
+  finally{busy=false;$('refresh').disabled=false;schedule()}
+}
+$('refresh').onclick=load;$('interval').onchange=()=>{localStorage.fmRate=$('interval').value;schedule()};$('interval').value=localStorage.fmRate||'3';
+document.onvisibilitychange=()=>{if(document.hidden)clearTimeout(timer);else if(+$('interval').value)load()};load();
+
+(()=>{
+  const button=$('ask'),endpoint='/cgi-bin/luci/admin/services/fm350dash/';
+  let qtimer,qbusy=false;
+  async function check(send=false){
+    if(qbusy)return;
+    qbusy=true;clearTimeout(qtimer);button.disabled=true;
+    if(send)write('feedback','正在向 10086 发送查询短信…');
+    try{
+      const options=send?{method:'POST',body:new URLSearchParams({token:'<%=token%>'})}:{};
+      const r=await fetch(endpoint+(send?'query':'quota'),{...options,cache:'no-store'});
+      if(!r.ok)throw Error();
+      const {reply:m,request:q,now}=await r.json();
+      const age=q.at?now-q.at:999,waiting=q.at&&!(m.at>=q.at);
+      const body=m.body||'',left=[...body.matchAll(/(?:剩余|还可用|余量)(?:流量)?(?:还有|为|约|可用)?[：:\s]*([\d.]+)\s*([GMKT]B?)/gi)];
+      const used=body.match(/已(?:使用|用)(?:流量)?[：:\s]*([\d.]+)\s*([GMKT]B?)/i);
+      $('bar').hidden=true;write('ratio','');write('unit','');
+      write('balance',body?'查看回执':'暂无记录');
+      write('used',body?'详见运营商短信':'使用本机 SIM 卡查询');
+      write('quotaNote','向 10086 发送 CXLL');
+      if(left.length===1&&!body.includes('套餐使用查询')){
+        const [,n,u]=left[0];write('balance',n);write('unit',u);
+        if(used&&used[2]===u&&+used[1]+ +n>0){
+          const total=Number(used[1])+Number(n),pct=100*Number(used[1])/total;
+          write('used','已用 '+used[1]+' '+u);write('ratio',pct.toFixed(1)+'%');
+          $('bar').value=pct;$('bar').hidden=false;
+          write('quotaNote','按回执计算共 '+Number(total.toFixed(2))+' '+u);
+        }
+      }
+      let good=true;const groups=new Map();
+      const matches=[...body.matchAll(/(?:^|\n)\s*\d+\.([^\n]*?)套餐移动数据流量共有([\d.]+)GB，流量已使用([\d.]+)GB，剩余流量还有([\d.]+)GB/g)];
+      for(const [,name,total,spent,remain] of matches){
+        if(!(+total>0)||!Number.isFinite(+spent + +remain)||Math.abs(+total-spent-remain)>.03){good=false;continue}
+        const label=/小区|校区|校园/.test(name)?'校园流量':/全国|国内/.test(name)?'全国通用流量':'其他流量';
+        if(!groups.has(label))groups.set(label,[0,0]);
+        let g=groups.get(label);g[0]+=+remain;g[1]+=+total;
+      }
+      const cards=$('bags');cards.replaceChildren();
+      const valid=good&&matches.length>0&&matches.length===left.length&&groups.size>0;
+      cards.hidden=!valid;$('headline').hidden=$('numbers').hidden=valid;
+      if(valid){
+        const f=x=>String(Number(x.toFixed(2)));
+        for(const label of ['全国通用流量','校园流量','其他流量']){
+          if(!groups.has(label))continue;
+          const [rem,total]=groups.get(label);
+          const isCampus=label==='校园流量';
+          const el=document.createElement('div');
+          el.className='bag '+(isCampus?'campus':'nat');
+          el.innerHTML='<h3></h3><div><strong></strong><em>GB</em></div><progress class="m-prog'+(isCampus?' green':'')+'" style="margin-top:8px"></progress><small></small>';
+          el.children[0].textContent=label;
+          el.children[1].children[0].textContent=f(rem);
+          el.children[2].max=total;el.children[2].value=rem;
+          el.children[3].textContent='已用 '+f(total-rem)+' GB · 共 '+f(total)+' GB';
+          cards.append(el);
+        }
+      }
+      $('receipt').hidden=!body;write('smsBody',body);
+      let status=body?'中国移动 10086 上次回执 · '+new Date(m.at*1000).toLocaleString('zh-CN',{hour12:false}):'等待首次回执';
+      if(waiting)status=(body?'显示上次结果 · ':'')+(q.state==='busy'?'串口忙，未发送':age>=120?'未收到新回执，请检查短信管理':q.state==='unknown'?'发送状态待确认，请勿重复发送':'等待 10086 回复…');
+      write('feedback','每小时自动查询 · '+status);
+      button.disabled=age<120;
+      button.textContent=age<120?(120-age)+' 秒后可查':body?'重新查询':'查询流量';
+      qtimer=setTimeout(()=>check(),age<120?3000:60000);
+    }catch(e){write('feedback',send?'发送状态未知，请刷新核对':'无法读取回执，请刷新或重新登录');qtimer=setTimeout(()=>check(),12000)}
+    finally{qbusy=false}
+  }
+  button.onclick=()=>{if(confirm('使用 CPE 中的 SIM 卡发送一次 CXLL 到 10086 查询流量？'))check(true)};
+  check();
+})();
+</script>
+</body>
+</html>

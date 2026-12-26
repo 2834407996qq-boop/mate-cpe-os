@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0a0d14" media="(prefers-color-scheme:dark)"><style>html{background:#f5f6f8}@media(prefers-color-scheme:dark){html{background:#0a0d14}}</style>
+<title>广告过滤 · Mate NAS</title>
+<link rel="stylesheet" href="/luci-static/mate-ui/mate.css?v=2">
+<style>
+.ad-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 10px}
+.ad-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.ad-paths{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.dom-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 18px;font-size:13.5px}
+.dom-row+.dom-row{border-top:1px solid var(--m-divider)}
+.dom-row span{overflow-wrap:anywhere;min-width:0}
+.dom-row b{color:var(--m-accent);white-space:nowrap}
+</style>
+</head>
+<body class="ad" data-mate-page="ad">
+<div class="m-shell">
+  <div class="m-topbar">
+    <div class="m-topbar-left">
+      <a class="m-pill-link" href="/cgi-bin/luci/admin/services/matehome">‹ 概览</a>
+      <span class="m-topbar-title">广告过滤</span>
+    </div>
+    <div class="m-topbar-right">
+      <a class="m-pill-link accent" href="/cgi-bin/luci/admin/services/routeguard">智能分流</a>
+    </div>
+  </div>
+
+  <section class="m-card">
+    <div class="m-eyebrow">全局域网 · AdGuard Home</div>
+    <h1 class="m-h1" id="state">读取中…</h1>
+    <div class="ad-kpis">
+      <div class="m-kpi"><small>DNS 请求</small><b id="queries">—</b></div>
+      <div class="m-kpi"><small>已拦截</small><b id="blocked" style="color:var(--m-accent)">—</b></div>
+      <div class="m-kpi"><small>拦截率</small><b id="rate" style="color:var(--m-green)">—</b></div>
+    </div>
+    <small class="m-sub">最近 24 小时 · 服务重启后统计可能重置</small>
+  </section>
+
+  <section class="m-card">
+    <div class="ad-paths" id="paths"></div>
+    <p class="m-sub" id="rules">读取规则中…</p>
+    <div class="ad-btns">
+      <button type="button" class="m-btn primary" onclick="setMode('on')">开启</button>
+      <button type="button" class="m-btn warn" onclick="setMode('pause')">暂停 5 分钟</button>
+      <button type="button" class="m-btn danger" onclick="setMode('off')">关闭</button>
+    </div>
+    <p class="m-sub" id="msg" style="margin-top:8px"></p>
+  </section>
+
+  <div class="m-sec-title">拦截最多的域名</div>
+  <section class="m-card m-card-tight" id="top"><div class="m-row">正在读取…</div></section>
+
+  <p class="m-footer-note">
+    次数包含应用重试，仅统计普通 DNS（已排除健康检查）。规则来源：<a href="https://github.com/Cats-Team/AdRules">AdRules DNS</a> 精选子集 + B 站广告规则。应用异常时可先暂停 5 分钟排查。
+  </p>
+</div>
+
+<script src="/luci-static/mate-ui/mate.js?v=2"></script>
+<script>
+const base='/cgi-bin/luci/admin/services/matead/',el=id=>document.getElementById(id);
+async function load(){
+  try{
+    let d=await(await fetch(base+'status',{cache:'no-store'})).json();
+    el('state').textContent=d.off?'已关闭':d.pause?'暂停中 · '+d.pause+' 秒':d.smart&&d.direct&&d.ipv6?'全网过滤中':d.smart||d.direct?'部分旁路':'旁路中';
+    for(let k of ['queries','blocked'])el(k).textContent=d[k].toLocaleString();
+    el('rate').textContent=(d.queries?100*d.blocked/d.queries:0).toFixed(1)+'%';
+    const flags=[['智能分流',d.smart],['直连',d.direct],['IPv6',d.direct&&d.ipv6]];
+    el('paths').innerHTML=flags.map(([n,ok])=>{
+      const active=ok&&!d.pause&&!d.off;
+      return '<span class="m-badge '+(active?'ok':'')+'">'+n+' · '+(active?'生效':'旁路')+'</span>';
+    }).join('');
+    el('rules').textContent=d.rules+' 条精选规则 · 自动覆盖当前与新接入设备';
+    if(d.top&&d.top.length){
+      el('top').replaceChildren(...d.top.map(([k,v])=>{
+        let x=document.createElement('div');x.className='dom-row';
+        let s=document.createElement('span');s.textContent=k;
+        let b=document.createElement('b');b.textContent=v+' 次';
+        x.append(s,b);return x;
+      }));
+    }else{
+      el('top').innerHTML='<div class="m-row"><small class="m-sub">暂时没有拦截记录</small></div>';
+    }
+  }catch{el('state').textContent='请刷新并重新登录'}
+}
+async function setMode(op){
+  try{
+    let r=await fetch(base+'change',{method:'POST',body:new URLSearchParams({token:'<%=token%>',op})});
+    if(!(await r.json()).ok)throw Error();
+    el('msg').textContent='已提交，状态将在数秒内更新';
+    MateUI.toast('操作已提交');
+    setTimeout(load,3000);
+  }catch{el('msg').textContent='未提交，请刷新重试';MateUI.toast('提交失败',true)}
+}
+load();setInterval(()=>{if(!document.hidden)load()},5000);
+</script>
+</body>
+</html>

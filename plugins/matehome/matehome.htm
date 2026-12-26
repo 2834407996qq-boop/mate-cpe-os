@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0a0d14" media="(prefers-color-scheme:dark)"><style>html{background:#f5f6f8}@media(prefers-color-scheme:dark){html{background:#0a0d14}}</style>
+<title>概览 · Mate NAS</title>
+<link rel="stylesheet" href="/luci-static/mate-ui/mate.css?v=3">
+<style>
+.topo{
+  display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:8px;
+  padding:14px 12px;border-radius:16px;background:var(--m-surface-2);margin-bottom:16px;
+}
+.topo-node{
+  display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;min-width:0;
+}
+.topo-ico{
+  width:40px;height:40px;border-radius:13px;background:var(--m-surface);
+  border:1px solid var(--m-rim);display:grid;place-items:center;color:var(--m-accent);
+  box-shadow:0 2px 6px rgba(0,0,0,.04);
+}
+.topo-ico svg{width:20px;height:20px;stroke-width:1.85}
+.topo-node b{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.topo-node small{font-size:11.5px;color:var(--m-hint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.topo-line{
+  height:2px;width:36px;border-radius:99px;background:var(--m-divider);position:relative;overflow:hidden;
+}
+.topo-line.ok{background:var(--m-green-bg)}
+.topo-line.ok::after{
+  content:"";position:absolute;top:0;left:-40%;width:45%;height:100%;border-radius:99px;
+  background:var(--m-green);animation:mFlow 2s linear infinite;
+}
+@keyframes mFlow{from{left:-45%}to{left:105%}}
+@media(max-width:460px){.topo-line{width:18px}.topo{padding:12px 6px;gap:4px}}
+
+.wan-ip-bar{
+  display:grid;grid-template-columns:auto 1fr;gap:8px;margin-bottom:14px;
+}
+@media(max-width:600px){.wan-ip-bar{grid-template-columns:1fr}}
+.wan-ip-chip{
+  display:flex;align-items:center;gap:8px;min-width:0;width:100%;text-align:left;
+  padding:8px 12px;border-radius:12px;border:1px solid var(--m-rim);
+  background:var(--m-surface-2);color:var(--m-ink);cursor:pointer;
+  font:inherit;transition:background .16s,transform .16s var(--m-spring);
+}
+.wan-ip-chip:active{transform:scale(.985)}
+.wan-ip-tag{
+  flex-shrink:0;font-size:11px;font-weight:700;letter-spacing:.02em;
+  padding:2px 7px;border-radius:999px;background:var(--m-accent-bg);color:var(--m-accent);
+}
+.wan-ip-tag.v6{background:var(--m-green-bg);color:var(--m-green)}
+.wan-ip-val{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;
+  font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  min-width:0;flex:1;
+}
+.wan-ip-chip.empty .wan-ip-val{color:var(--m-hint);font-weight:500}
+
+.rate-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.rates{display:flex;gap:22px;flex-wrap:wrap}
+.rate-item small{display:block;font-size:12px;color:var(--m-hint)}
+.rate-item b{font-size:26px;font-weight:750;letter-spacing:-.025em}
+.rate-item.dl b{color:var(--m-green)}
+.rate-item.ul b{color:var(--m-accent)}
+
+.chart-box{width:100%;height:96px;display:block}
+.hw-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+@media(max-width:600px){.hw-grid{grid-template-columns:repeat(2,1fr)}}
+.hw-pill{background:var(--m-surface-2);border-radius:14px;padding:10px 12px}
+.hw-pill small{display:block;font-size:11.5px;color:var(--m-hint)}
+.hw-pill b{display:block;font-size:16px;font-weight:700;margin:2px 0 6px}
+
+.bento{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:680px){.bento{grid-template-columns:1fr 1fr}}
+.widget{
+  display:flex;flex-direction:column;justify-content:space-between;
+  background:var(--m-surface);border:1px solid var(--m-rim);
+  border-radius:var(--m-r-card);box-shadow:var(--m-shadow);
+  padding:18px 20px;min-height:212px;
+}
+.w-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.w-title{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}
+.w-ico{
+  width:28px;height:28px;border-radius:9px;display:grid;place-items:center;
+  background:var(--m-accent-bg);color:var(--m-accent);flex-shrink:0;
+}
+.w-ico svg{width:16px;height:16px;stroke-width:1.9}
+.w-ico.green{background:var(--m-green-bg);color:var(--m-green)}
+.w-ico.orange{background:var(--m-orange-bg);color:var(--m-orange)}
+.w-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--m-divider)}
+.q-bag{margin-bottom:12px}
+.q-bag:last-child{margin-bottom:0}
+.q-row{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;margin-bottom:5px}
+.q-row b{font-size:17px;font-weight:700}
+.top-dev{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 10px;border-radius:12px;background:var(--m-surface-2);font-size:13px;margin-top:8px;
+}
+.svc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.svc-chip{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  padding:9px 11px;border-radius:13px;background:var(--m-surface-2);
+  color:var(--m-ink);font-size:12.5px;font-weight:600;
+  transition:transform .16s var(--m-spring),background .16s;
+}
+.svc-chip:active{transform:scale(.97)}
+.svc-chip small{color:var(--m-hint);font-weight:500}
+</style>
+</head>
+<body data-mate-page="home">
+<div class="m-shell">
+  <div class="m-topbar">
+    <div class="m-topbar-left">
+      <span class="m-topbar-title">Mate NAS · M28C</span>
+    </div>
+    <div class="m-topbar-right">
+      <a class="m-pill-link" href="/cgi-bin/luci/admin/services/matemode" id="modePill">
+        <span class="m-dot" id="modeDot"></span>
+        <span id="modeText">读取中…</span>
+      </a>
+      <button type="button" class="m-icon-btn" id="btnRefresh" aria-label="刷新" title="立即刷新">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0 2 5.3"/><path d="M20 4v7h-7"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Hero Topology & Real-Time Throughput -->
+  <section class="m-card">
+    <div class="topo">
+      <div class="topo-node">
+        <div class="topo-ico" style="color:var(--m-green)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-3m5 3v-7m5 7V9m5 11V4"/></svg></div>
+        <b id="tNet">网络链路</b>
+        <small id="tNetSub">检测中…</small>
+      </div>
+      <div class="topo-line" id="tLine1"></div>
+      <div class="topo-node">
+        <div class="topo-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/></svg></div>
+        <b>M28C</b>
+        <small id="tCoreSub">RK3528 · 运行中</small>
+      </div>
+      <div class="topo-line" id="tLine2"></div>
+      <div class="topo-node">
+        <div class="topo-ico" style="color:var(--m-accent)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8m-4-4v4"/></svg></div>
+        <b id="tDevs">— 台在线</b>
+        <small id="tConns">— 个连接</small>
+      </div>
+    </div>
+
+    <div class="wan-ip-bar">
+      <button type="button" class="wan-ip-chip empty" id="btnWanV4" title="点击复制运营商 IPv4">
+        <span class="wan-ip-tag">IPv4</span>
+        <span class="wan-ip-val" id="hIpv4">—</span>
+      </button>
+      <button type="button" class="wan-ip-chip empty" id="btnWanV6" title="点击复制运营商 IPv6">
+        <span class="wan-ip-tag v6">IPv6</span>
+        <span class="wan-ip-val" id="hIpv6">—</span>
+      </button>
+    </div>
+
+    <div class="rate-row">
+      <div class="rates">
+        <div class="rate-item dl"><small>实时下载</small><b id="hDown">—</b></div>
+        <div class="rate-item ul"><small>实时上传</small><b id="hUp">—</b></div>
+      </div>
+      <span class="m-sub" id="hPeak">正在读取实时速率…</span>
+    </div>
+
+    <svg class="chart-box" viewBox="0 0 560 96" preserveAspectRatio="none" aria-label="实时网速趋势">
+      <defs>
+        <linearGradient id="dlFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#34c759" stop-opacity=".22"/>
+          <stop offset="100%" stop-color="#34c759" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <line x1="0" y1="24" x2="560" y2="24" stroke="var(--m-divider)" stroke-width="1"/>
+      <line x1="0" y1="58" x2="560" y2="58" stroke="var(--m-divider)" stroke-width="1"/>
+      <line x1="0" y1="92" x2="560" y2="92" stroke="var(--m-divider)" stroke-width="1"/>
+      <path id="pArea" fill="url(#dlFill)"/>
+      <path id="pDl" fill="none" stroke="var(--m-green)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path id="pUl" fill="none" stroke="var(--m-accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+
+    <div class="hw-grid">
+      <div class="hw-pill"><small>CPU 占用</small><b id="sCpu">—</b><div class="m-bar"><i id="bCpu" style="width:0"></i></div></div>
+      <div class="hw-pill"><small>内存占用</small><b id="sMem">—</b><div class="m-bar"><i id="bMem" style="width:0"></i></div></div>
+      <div class="hw-pill"><small>芯片温度</small><b id="sTemp">—</b><div class="m-bar orange"><i id="bTemp" style="width:0"></i></div></div>
+      <div class="hw-pill"><small>已持续运行</small><b id="sUp" style="font-size:14.5px;margin-top:4px">—</b></div>
+    </div>
+  </section>
+
+  <!-- 2x2 Live Bento Widgets -->
+  <div class="bento">
+    <!-- Widget 1: Smart Routing -->
+    <section class="widget">
+      <div>
+        <div class="w-head">
+          <div class="w-title"><span class="w-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h4c3.5 0 5.5 12 9 12h5m-3-3 3 3-3 3"/><path d="M3 18h4c3.5 0 5.5-12 9-12h5m-3-3 3 3-3 3"/></svg></span>智能分流</div>
+          <span class="m-badge" id="rBadge">读取中</span>
+        </div>
+        <div class="m-kv">
+          <div class="m-kpi"><small>Google 探测</small><b id="rGoogle">—</b></div>
+          <div class="m-kpi"><small>AI 探测</small><b id="rCodex">—</b></div>
+        </div>
+        <p class="m-sub" id="rNode" style="margin-top:10px">正在读取 AI 出口节点与内核模式…</p>
+      </div>
+      <div class="w-foot">
+        <button type="button" class="m-btn primary sm" id="btnQuickHeal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+          一键补救
+        </button>
+        <a class="m-btn ghost sm" href="/cgi-bin/luci/admin/services/routeguard">进入分流 ›</a>
+      </div>
+    </section>
+
+    <!-- Widget 2: China Mobile Traffic -->
+    <section class="widget">
+      <div>
+        <div class="w-head">
+          <div class="w-title"><span class="w-ico green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-3m5 3v-7m5 7V9m5 11V4"/></svg></span>移动流量</div>
+          <span class="m-badge" id="qStamp">10086</span>
+        </div>
+        <div id="qBars">
+          <div class="q-bag">
+            <div class="q-row"><span>校园流量剩余</span><b id="qCampus">—</b></div>
+            <div class="m-bar green"><i id="bCampus" style="width:0"></i></div>
+          </div>
+          <div class="q-bag">
+            <div class="q-row"><span>全国通用剩余</span><b id="qNat">—</b></div>
+            <div class="m-bar"><i id="bNat" style="width:0"></i></div>
+          </div>
+        </div>
+        <p class="m-sub" id="qSub" style="margin-top:10px">每小时自动查询 · 点击进入蜂窝面板</p>
+      </div>
+      <div class="w-foot">
+        <span class="m-sub" id="qSignal">5G 信号读取中</span>
+        <a class="m-btn ghost sm" href="/cgi-bin/luci/admin/services/fm350dash">蜂窝详情 ›</a>
+      </div>
+    </section>
+
+    <!-- Widget 3: Devices & Speed Limit -->
+    <section class="widget">
+      <div>
+        <div class="w-head">
+          <div class="w-title"><span class="w-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8m-4-4v4"/></svg></span>设备与管控</div>
+          <span class="m-badge accent" id="dBadge">— 在线</span>
+        </div>
+        <div class="m-sub" id="dSummary">正在统计在线、限速与黑名单设备…</div>
+        <div id="dTop"></div>
+      </div>
+      <div class="w-foot">
+        <span class="m-sub" id="dToday">今日总流量 —</span>
+        <a class="m-btn ghost sm" href="/cgi-bin/luci/admin/services/matelimit">限速管控 ›</a>
+      </div>
+    </section>
+
+    <!-- Widget 4: Storage & Home Services -->
+    <section class="widget">
+      <div>
+        <div class="w-head">
+          <div class="w-title"><span class="w-ico orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="6" rx="2"/><rect x="3" y="13" width="18" height="6" rx="2"/><path d="M7 8h.01M7 16h.01"/></svg></span>存储与服务</div>
+          <span class="m-badge" id="nasPct">—</span>
+        </div>
+        <div class="q-row" style="margin-bottom:6px"><span>共享盘可用空间</span><b id="nasFree">—</b></div>
+        <div class="m-bar"><i id="bNas" style="width:0"></i></div>
+        <div class="svc-grid">
+          <a class="svc-chip" href="http://192.168.1.1:8899/"><span>局域网快传</span><small>SMB</small></a>
+          <a class="svc-chip" href="/cgi-bin/luci/admin/services/matead"><span>广告过滤</span><small id="adCount">—</small></a>
+          <a class="svc-chip" href="/share/"><span>屏幕共享</span><small>WebRTC</small></a>
+          <a class="svc-chip" href="/fan/"><span>风扇控制</span><small id="fanVal">—</small></a>
+        </div>
+      </div>
+      <div class="w-foot">
+        <span class="m-sub">smb://192.168.1.1/nas</span>
+        <a class="m-btn ghost sm" href="/cgi-bin/luci/admin/status/overview">LuCI 后台 ›</a>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script src="/luci-static/mate-ui/mate.js?v=2"></script>
+<script>
+(function(){
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const TOKEN = '<%=token%>';
+  const fmtRate = b => !b||b<=0?'0 B/s':b>=1048576?(b/1048576).toFixed(2)+' MB/s':b>=1024?(b/1024).toFixed(1)+' KB/s':Math.round(b)+' B/s';
+  const fmtBytes = b => !b||b<=0?'0 B':b>=1073741824?(b/1073741824).toFixed(2)+' GB':b>=1048576?(b/1048576).toFixed(1)+' MB':(b/1024).toFixed(0)+' KB';
+  const fmtUp = s => {
+    const d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60);
+    return (d?d+' 天 ':'') + h + ' 小时 ' + m + ' 分';
+  };
+  const esc = s => String(s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  let lastSys = null, hist = [];
+
+  function drawChart(){
+    if(!hist.length) return;
+    const peak = Math.max(1024, ...hist.flat());
+    const arr = hist.length === 1 ? [hist[0], hist[0]] : hist;
+    const mk = idx => arr.map((p,i)=> (i?'L':'M') + (560*i/(arr.length-1)).toFixed(1) + ' ' + (92 - 84*p[idx]/peak).toFixed(1)).join(' ');
+    const dlPath = mk(0), ulPath = mk(1);
+    $('pDl').setAttribute('d', dlPath);
+    $('pUl').setAttribute('d', ulPath);
+    $('pArea').setAttribute('d', dlPath + ' L560 96 L0 96 Z');
+    $('hPeak').textContent = '峰值 ' + fmtRate(peak) + ' · 最近 ' + hist.length + ' 次采样';
+  }
+
+  async function loadSys(){
+    try{
+      const d = await (await fetch('/cgi-bin/luci/admin/services/matehome/sys', {cache:'no-store'})).json();
+      if(!d.ok) return;
+      $('sCpu').textContent = d.cpu + '%';
+      $('bCpu').style.width = Math.min(100, d.cpu) + '%';
+      $('sMem').textContent = d.mem.pct + '%';
+      $('bMem').style.width = Math.min(100, d.mem.pct) + '%';
+      $('sTemp').textContent = d.temp != null ? d.temp.toFixed(1) + ' °C' : '—';
+      $('bTemp').style.width = d.temp != null ? Math.min(100, Math.max(0, (d.temp-25)*100/65)) + '%' : '0%';
+      $('sUp').textContent = fmtUp(d.uptime);
+      $('tCoreSub').textContent = (d.temp != null ? d.temp.toFixed(0)+'°C · ' : '') + '内存 ' + Math.round(d.mem.pct) + '%';
+      $('tConns').textContent = d.conns + ' 个连接';
+
+      if(d.nas && d.nas.total){
+        const usedPct = 100 - d.nas.pct;
+        $('nasFree').textContent = (d.nas.free/1073741824).toFixed(2) + ' GB / ' + (d.nas.total/1073741824).toFixed(1) + ' GB';
+        $('nasPct').textContent = '剩余 ' + d.nas.pct.toFixed(0) + '%';
+        $('bNas').style.width = Math.min(100, usedPct) + '%';
+      }
+
+      const setIp = (elId, btnId, val) => {
+        const el = $(elId), btn = $(btnId);
+        if(!el || !btn) return;
+        const txt = val || '未获取';
+        el.textContent = txt;
+        btn.classList.toggle('empty', !val);
+        btn.dataset.copy = val || '';
+      };
+      setIp('hIpv4', 'btnWanV4', d.ipv4);
+      setIp('hIpv6', 'btnWanV6', d.ipv6);
+
+      const isWan = !!d.wan;
+      $('tLine1').className = 'topo-line' + (isWan ? ' ok' : '');
+      $('tLine2').className = 'topo-line' + (isWan ? ' ok' : '');
+      if(d.wan === 'eth1'){
+        $('modeDot').className = 'm-dot ok';
+        if($('modeText').textContent === '读取中…') $('modeText').textContent = '5G CPE';
+      } else if(d.wan){
+        $('modeDot').className = 'm-dot ok';
+        $('modeText').textContent = '有线路由';
+      } else {
+        $('modeDot').className = 'm-dot err';
+        $('modeText').textContent = '未联网';
+      }
+
+      if(lastSys && d.wan && lastSys.wan === d.wan && d.time > lastSys.time && d.rx >= lastSys.rx && d.tx >= lastSys.tx){
+        const dt = d.time - lastSys.time;
+        const dl = (d.rx - lastSys.rx) / dt, ul = (d.tx - lastSys.tx) / dt;
+        $('hDown').textContent = fmtRate(dl);
+        $('hUp').textContent = fmtRate(ul);
+        hist.push([dl, ul]);
+        if(hist.length > 32) hist.shift();
+        drawChart();
+      }
+      lastSys = d;
+    }catch(e){}
+  }
+
+  async function loadRoute(){
+    try{
+      const d = await (await fetch('/cgi-bin/luci/admin/services/routeguard/status', {cache:'no-store'})).json();
+      const stale = !d.time || (Date.now()/1000 - d.time > 45);
+      const on = d.active && !stale;
+      const b = $('rBadge');
+      b.textContent = stale ? '待刷新' : on ? '分流中' : d.mode === 'direct' ? '直连' : '保护直连';
+      b.className = 'm-badge ' + (on ? 'ok' : d.mode === 'direct' ? '' : 'warn');
+      $('rGoogle').textContent = d.ms ? d.ms + ' ms' : d.ms === 0 ? '超时' : '—';
+      $('rCodex').textContent = d.aims ? d.aims + ' ms' + (d.ai_total ? ' (' + (d.ai_ok||0) + '/' + d.ai_total + ')' : '') : d.aims === 0 ? '超时' : '—';
+      const aiGrp = (d.groups||[]).find(g => g.name && g.name.includes('AI服务'));
+      const defGrp = (d.groups||[])[0];
+      const cleanName = s => String(s||'').replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '').trim();
+      $('rNode').textContent = (d.engine || 'OpenClash') + (aiGrp ? ' · AI: ' + cleanName(aiGrp.now) : '') + (defGrp ? ' · 默认: ' + cleanName(defGrp.now) : '');
+    }catch(e){}
+  }
+
+  async function loadCellular(){
+    try{
+      const [fm, q] = await Promise.all([
+        fetch('/cgi-bin/luci/admin/services/fm350dash/status', {cache:'no-store'}).then(r=>r.json()).catch(()=>null),
+        fetch('/cgi-bin/luci/admin/services/fm350dash/quota', {cache:'no-store'}).then(r=>r.json()).catch(()=>null)
+      ]);
+      if(fm){
+        const c = (fm.cells && fm.cells[0]) || {};
+        $('tNet').textContent = fm.rat || '5G 蜂窝';
+        $('tNetSub').textContent = (fm.op || c.band || '—') + (c.p != null ? ' · ' + c.p + ' dBm' : '');
+        if(fm.carrier === 1) $('modeText').textContent = (fm.rat || '5G') + (c.band ? ' · ' + c.band : '');
+        $('qSignal').textContent = (c.p != null ? 'RSRP ' + c.p + ' dBm' : '蜂窝在线') + (fm.qos && fm.qos.level ? ' · ' + fm.qos.kind + ' ' + fm.qos.level : '');
+      }
+      if(q && q.reply && q.reply.body){
+        const body = q.reply.body;
+        const matches = [...body.matchAll(/(?:^|\n)\s*\d+\.([^\n]*?)套餐移动数据流量共有([\d.]+)GB，流量已使用([\d.]+)GB，剩余流量还有([\d.]+)GB/g)];
+        let camRem=0, camTot=0, natRem=0, natTot=0;
+        for(const [, name, tot, , rem] of matches){
+          if(/小区|校区|校园/.test(name)){ camRem += +rem; camTot += +tot; }
+          else if(/全国|国内/.test(name)){ natRem += +rem; natTot += +tot; }
+        }
+        if(camTot > 0){
+          $('qCampus').textContent = Number(camRem.toFixed(2)) + ' / ' + Number(camTot.toFixed(0)) + ' GB';
+          $('bCampus').style.width = Math.min(100, 100 * camRem / camTot) + '%';
+        }
+        if(natTot > 0){
+          $('qNat').textContent = Number(natRem.toFixed(2)) + ' / ' + Number(natTot.toFixed(0)) + ' GB';
+          $('bNat').style.width = Math.min(100, 100 * natRem / natTot) + '%';
+        }
+        if(q.reply.at){
+          const t = new Date(q.reply.at * 1000).toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit', hour12:false});
+          $('qStamp').textContent = t + ' 更新';
+        }
+      }
+    }catch(e){}
+  }
+
+  async function loadDevices(){
+    try{
+      const d = await (await fetch('/cgi-bin/luci/admin/services/matelimit/status', {cache:'no-store'})).json();
+      if(!d.ok) return;
+      $('tDevs').textContent = d.online_count + ' 台在线';
+      $('dBadge').textContent = d.online_count + ' / ' + d.devices.length + ' 在线';
+      $('dSummary').textContent = '限速中 ' + d.limited_count + ' 台 · 已拉黑 ' + d.blocked_count + ' 台';
+      const totalToday = d.devices.reduce((s,x)=> s + (x.down_total||0) + (x.up_total||0), 0);
+      $('dToday').textContent = '今日总流量 ' + fmtBytes(totalToday);
+      const top = [...d.devices].sort((a,b)=>(b.down_total+b.up_total)-(a.down_total+a.up_total)).slice(0,2);
+      $('dTop').innerHTML = top.map(x=>
+        '<div class="top-dev"><span><b>'+esc(x.name)+'</b> <small style="color:var(--m-hint)">'+esc(x.ip)+'</small></span><span style="color:var(--m-hint)">'+fmtBytes((x.down_total||0)+(x.up_total||0))+'</span></div>'
+      ).join('');
+    }catch(e){}
+  }
+
+  async function loadServices(){
+    try{
+      const ad = await (await fetch('/cgi-bin/luci/admin/services/matead/status', {cache:'no-store'})).json();
+      $('adCount').textContent = ad.off ? '已关闭' : ad.pause ? '暂停' : (ad.blocked + ' 次');
+    }catch(e){}
+    try{
+      const fan = await (await fetch('/cgi-bin/fan?action=status', {cache:'no-store'})).json();
+      if(fan.ok) $('fanVal').textContent = Math.round(fan.speedCalc||0) + '%';
+    }catch(e){}
+  }
+
+  $('btnQuickHeal').onclick = async () => {
+    const btn = $('btnQuickHeal');
+    btn.disabled = true;
+    MateUI.toast('正在智能补救换线并清理卡死连接…');
+    try{
+      const r = await (await fetch('/cgi-bin/luci/admin/services/routeguard/heal', {
+        method:'POST', body:new URLSearchParams({token:TOKEN, op:'fast'})
+      })).json();
+      MateUI.toast(r.ok ? (r.msg || '补救已生效') : (r.error || '补救失败'), !r.ok);
+      setTimeout(loadRoute, 1200);
+    }catch(e){
+      MateUI.toast('补救请求失败，请检查登录状态', true);
+    }finally{ btn.disabled = false; }
+  };
+
+  const copyIp = (btnId, label) => {
+    const btn = $(btnId);
+    if(!btn) return;
+    btn.onclick = async () => {
+      const val = btn.dataset.copy || '';
+      if(!val){ MateUI.toast('当前未获取到 ' + label + ' 地址', true); return; }
+      try{
+        await navigator.clipboard.writeText(val);
+        MateUI.toast('已复制 ' + label + '：' + val);
+      }catch(e){
+        const ta = document.createElement('textarea');
+        ta.value = val; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try{ document.execCommand('copy'); MateUI.toast('已复制 ' + label + '：' + val); }
+        catch(_){ MateUI.toast('复制失败，请手动长按复制', true); }
+        ta.remove();
+      }
+    };
+  };
+  copyIp('btnWanV4', 'IPv4');
+  copyIp('btnWanV6', 'IPv6');
+
+  function loadAll(){ loadSys(); loadRoute(); loadDevices(); }
+  $('btnRefresh').onclick = () => { loadAll(); loadCellular(); loadServices(); MateUI.toast('已刷新'); };
+
+  loadAll(); loadCellular(); loadServices();
+  setTimeout(loadSys, 1000);
+  setInterval(() => { if(!document.hidden) loadSys(); }, 3000);
+  setInterval(() => { if(!document.hidden){ loadRoute(); loadDevices(); } }, 5000);
+  setInterval(() => { if(!document.hidden){ loadCellular(); loadServices(); } }, 20000);
+})();
+</script>
+</body>
+</html>

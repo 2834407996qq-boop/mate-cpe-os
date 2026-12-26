@@ -1,0 +1,15 @@
+.DS_Store
+__pycache__/
+*.pyc
+*.bak
+*.swp
+._*
+.cpe_pw
+good.yaml
+daily.json
+phone.mac
+config.json
+config.yaml
+router.before
+*.yaml
+!example/*.yaml

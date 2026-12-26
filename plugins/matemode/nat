@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+[ "$(readlink /proc/self/ns/net)" != "$(readlink /proc/1/ns/net)" ] || exit 2
+echo 1 >/proc/sys/net/ipv6/conf/all/disable_ipv6
+echo 1 >/proc/sys/net/ipv4/ip_forward
+iptables -P INPUT DROP
+iptables -P FORWARD DROP
+iptables -F
+iptables -t nat -F
+iptables -A INPUT -i lo -j ACCEPT
+iptables -A INPUT -i inner -p icmp -j ACCEPT
+iptables -A INPUT -i eth0 -p udp --sport 67 --dport 68 -j ACCEPT
+iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+iptables -A FORWARD -i inner -o eth0 -s 172.31.254.2 -j ACCEPT
+iptables -A FORWARD -i eth0 -o inner -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+iptables -t nat -A POSTROUTING -o eth0 -s 172.31.254.2 -j MASQUERADE
+ip link set lo up

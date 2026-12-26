@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0a0d14" media="(prefers-color-scheme:dark)"><style>html{background:#f5f6f8}@media(prefers-color-scheme:dark){html{background:#0a0d14}}</style>
+<title>自动任务 · Mate NAS</title>
+<link rel="stylesheet" href="/luci-static/mate-ui/mate.css?v=2">
+<style>
+.empty-box{text-align:center;padding:38px 20px;color:var(--m-hint)}
+.empty-box svg{width:44px;height:44px;stroke-width:1.7;opacity:.55;margin-bottom:8px}
+.empty-box h3{margin:4px 0 6px;color:var(--m-ink);font-size:16px}
+.job-log{display:block;white-space:pre-line;font-size:12.5px;color:var(--m-hint);background:var(--m-surface-2);padding:10px 12px;border-radius:12px;margin-top:10px}
+</style>
+</head>
+<body class="auto" data-mate-page="auto">
+<div class="m-shell">
+  <div class="m-topbar">
+    <div class="m-topbar-left">
+      <a class="m-pill-link" href="/cgi-bin/luci/admin/services/matehome">‹ 概览</a>
+      <span class="m-topbar-title">自动任务</span>
+    </div>
+    <div class="m-topbar-right">
+      <span class="m-badge" id="count">读取中…</span>
+    </div>
+  </div>
+
+  <div id="err" role="alert" style="color:var(--m-red);font-size:13px;margin-bottom:10px"></div>
+  <main id="jobs"></main>
+
+  <details class="m-details">
+    <summary>如何添加自动任务？</summary>
+    <div class="m-details-body">
+      <p class="m-sub" style="margin-bottom:8px;line-height:1.65">通过 SSH 将可信的 Python 脚本放入 <code>/etc/autopanel/jobs/</code>（例如 <code>backup.py</code>）。文件名仅支持英文字母、数字、下划线或短横线，最多 48 字符，刷新即可配置时间并启用。</p>
+      <p class="m-sub" style="line-height:1.65">脚本按路由器本地时间每日执行一次，错过会在当天补跑；单次限时 120 秒，保留最近 10 条执行结果。</p>
+    </div>
+  </details>
+</div>
+
+<template id="empty">
+  <section class="m-card empty-box">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.5l3.5 2"/></svg>
+    <h3>暂无自动任务</h3>
+    <p class="m-sub">添加脚本到 <code>/etc/autopanel/jobs/</code> 后，可在此配置每日执行时间与查看日志。</p>
+  </section>
+</template>
+
+<script src="/luci-static/mate-ui/mate.js?v=2"></script>
+<script>
+const root='/cgi-bin/luci/admin/services/autopanel/',main=document.getElementById('jobs'),err=document.getElementById('err');
+let previous='';
+async function act(id,op,at=''){
+  try{
+    let r=await fetch(root+'action',{method:'POST',body:new URLSearchParams({token:'<%=token%>',id,op,at})});
+    if(!(await r.json()).ok)throw Error();
+    previous='';MateUI.toast('已保存');setTimeout(load,350);
+  }catch{err.textContent='操作失败，请刷新并检查登录状态。'}
+}
+async function load(){
+  if(document.activeElement.tagName==='INPUT')return;
+  try{
+    let d=await(await fetch(root+'status',{cache:'no-store'})).json();if(!d.ok)throw Error();
+    const sig=JSON.stringify(d);if(sig===previous)return;previous=sig;err.textContent='';main.replaceChildren();
+    document.getElementById('count').textContent='已启用 '+d.jobs.filter(j=>j.enabled).length+' / '+d.jobs.length;
+    if(!d.jobs.length)main.append(document.getElementById('empty').content.cloneNode(true));
+    for(const j of d.jobs){
+      let s=document.createElement('section');s.className='m-card';
+      s.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px"><b style="font-size:15.5px"></b><button type="button" class="m-sw" role="switch"></button></div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><input type="time" class="m-input" style="width:auto" aria-label="每日执行时间"><button type="button" class="m-btn primary sm">立即运行</button></div><small class="job-log"></small>';
+      s.querySelector('b').textContent=j.id;
+      const [toggle,run]=s.querySelectorAll('button'),i=s.querySelector('input');
+      toggle.setAttribute('aria-checked',String(!!j.enabled));
+      toggle.onclick=()=>act(j.id,j.enabled?'off':'on');
+      i.value=j.at;i.onchange=()=>{i.blur();act(j.id,'time',i.value)};
+      run.disabled=!!j.start;if(j.start)run.textContent='运行中…';run.onclick=()=>act(j.id,'run');
+      s.querySelector('small').textContent=j.logs.join('\n')||'暂无执行记录';
+      main.append(s);
+    }
+  }catch{err.textContent='读取失败，请刷新并检查登录状态。'}
+}
+load();setInterval(()=>{if(!document.hidden)load()},5000);
+</script>
+</body>
+</html>
